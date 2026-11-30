@@ -1,0 +1,105 @@
+# Watchlista: co bot śledzi. Dwa tryby slotu:
+#   model - dokładne dopasowanie nazwy (GPU, CPU),
+#   spec  - kategoria + wymagania; bot trzyma pulę ofert spełniających spec.
+# Ceny: nic tu nie zgadujemy. max_price: null = brak limitu/progu.
+
+budget_pln: 8000
+
+settings:
+  allow_oem_tray: false        # true = dopuść wersje tray/OEM/bulk/MPK
+  ram_cl_prefer_pct: 5         # RAM: przy różnicy ceny poniżej tylu % wygrywa niższe CL
+  candidates_per_shop_slot: 5  # ile najtańszych ofert "ok" zapisywać na sklep x slot
+  drop_alert_pct: 5            # alert: spadek >= X% względem mediany 7 dni
+  suspicious_promo_pct: 10     # odrzucaj promocję, gdy cena "przed" > Omnibus + X%
+
+slots:
+  gpu:
+    mode: model
+    models:
+      - {id: rx-9070,        name: "RX 9070"}
+      - {id: rx-9070-xt,     name: "RX 9070 XT"}
+      - {id: rtx-5070,       name: "RTX 5070"}
+      - {id: rtx-5060-ti-16, name: "RTX 5060 Ti", vram_gb: 16}
+      - {id: rtx-5070-ti,    name: "RTX 5070 Ti"}
+
+  cpu:
+    mode: model
+    models:
+      - {id: r5-7500f,  name: "Ryzen 5 7500F",  box: required}   # 7500F bywa sprzedawany jako tray
+      - {id: r5-9600x,  name: "Ryzen 5 9600X"}
+      - {id: r7-7800x3d, name: "Ryzen 7 7800X3D"}
+      - {id: r7-9800x3d, name: "Ryzen 7 9800X3D"}
+
+  mb:
+    mode: spec
+    max_price: 900
+    spec:
+      socket: AM5
+      chipsets: [B650, B650E, B850, X870]   # X870E i X670 poza limitem (zmień, jeśli chcesz)
+      form_factors: [ATX, mATX]
+
+  ram:
+    mode: spec
+    max_price: null
+    spec:
+      type: DDR5
+      total_gb: 32
+      modules: 2
+      speeds_mts: [6000]
+      cl_min: 30
+      cl_max: 36
+      expo: true
+
+  ssd:
+    mode: spec
+    max_price: null
+    spec:
+      capacity_tb: 1
+      pcie_gen: 4
+      min_read_mbs: 5000
+      reject_qlc_without_dram: true
+
+  psu:
+    mode: spec
+    max_price: null
+    spec:
+      atx: "3.1"
+      min_efficiency: gold        # gold, platinum lub titanium
+      modular: [full, semi]
+      min_watts: 650              # dolna granica slotu; w zestawie wiąże tabela psu_by_gpu
+
+  cooler:
+    mode: spec
+    max_price: null
+    spec:
+      type: air_tower
+      socket: AM5
+      fan_mm: [120, 140]
+      min_tdp_w: 150
+
+  case:
+    mode: spec
+    max_price: null               # do ustawienia przez Ciebie
+    spec:
+      form: ATX
+      tower: mid
+      mesh_front: true
+      min_fans: 2
+      min_gpu_length_mm: 340
+
+# Minimalna moc zasilacza (W) dla GPU. Źródła: AMD/NVIDIA i poradniki producentów
+# (RX 9070: 650, RX 9070 XT: 750, RTX 5070: 650, RTX 5070 Ti: 750);
+# RTX 5060 Ti 16GB: 600 wg NZXT/MSI (NVIDIA nie podaje oficjalnie). Margines dodajesz niżej.
+psu_margin_w: 0
+psu_by_gpu:
+  rx-9070: 650
+  rx-9070-xt: 750
+  rtx-5070: 650
+  rtx-5070-ti: 750
+  rtx-5060-ti-16: 600
+
+builds:
+  - {id: A, gpu: rx-9070,    cpu: r5-9600x}
+  - {id: B, gpu: rx-9070-xt, cpu: r5-9600x}
+  - {id: C, gpu: rtx-5070,   cpu: r5-9600x}
+  - {id: D, gpu: rx-9070-xt, cpu: r7-7800x3d}

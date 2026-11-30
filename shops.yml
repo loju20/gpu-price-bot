@@ -1,0 +1,136 @@
+# Sklepy i adresy kategorii (z sondy etapu 1b). Tylko ścieżki dozwolone przez robots.txt.
+# Uczciwy User-Agent; bez przeglądarki i maskowania. delay_s = odstęp między zapytaniami do sklepu.
+
+user_agent: "gpu-price-bot/0.1 (hobby, non-commercial price monitor; contact: see project repo, URL pending)"
+
+shops:
+  "x-kom":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.x-kom.pl/g-5/c/345-karty-graficzne.html"
+      cpu: "https://www.x-kom.pl/g-5/c/11-procesory.html"
+      mb: "https://www.x-kom.pl/g-5/c/14-plyty-glowne.html"
+      ram: "https://www.x-kom.pl/g-5/c/3402-pamieci-ram-ddr5.html"
+      ssd: "https://www.x-kom.pl/g-5/c/1779-dyski-ssd.html"
+      psu: "https://www.x-kom.pl/g-5/c/2493-zasilacze-komputerowe.html"
+      cooler: "https://www.x-kom.pl/g-5/c/105-chlodzenia-procesorow.html"
+      case: "https://www.x-kom.pl/g-5/c/388-obudowy-komputerowe.html"
+
+  "al.to":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.al.to/g-68/c/345-karty-graficzne.html"
+      cpu: "https://www.al.to/g-68/c/11-procesory.html"
+      mb: "https://www.al.to/g-68/c/14-plyty-glowne.html"
+      ram: "https://www.al.to/g-68/c/3402-pamieci-ram-ddr5.html"
+      ssd: "https://www.al.to/g-68/c/1779-dyski-ssd.html"
+      psu: "https://www.al.to/g-68/c/2493-zasilacze-komputerowe.html"
+      cooler: "https://www.al.to/g-68/c/105-chlodzenia-procesorow.html"
+      case: "https://www.al.to/g-68/c/388-obudowy-komputerowe.html"
+
+  "Morele":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.morele.net/kategoria/karty-graficzne-12/"
+      cpu: "https://www.morele.net/kategoria/procesory-45/"
+      mb: "https://www.morele.net/kategoria/plyty-glowne-42/"
+      ram: "https://www.morele.net/kategoria/pamieci-ram-38/"
+      ssd: "https://www.morele.net/kategoria/dyski-ssd-518/"
+      psu: "https://www.morele.net/kategoria/zasilacze-komputerowe-61/"
+      cooler: "https://www.morele.net/kategoria/chlodzenie-cpu-633/"
+      case: "https://www.morele.net/kategoria/obudowy-33/"
+
+  "Komputronik":
+    enabled: true
+    engine: http
+    delay_s: 8
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.komputronik.pl/category/1099/karty-graficzne.html"
+      cpu: "https://www.komputronik.pl/category/401/procesory.html"
+      mb: "https://www.komputronik.pl/category/757/plyty-glowne.html"
+      ram: "https://www.komputronik.pl/category/437/pamiec-ram.html"
+      ssd: "https://www.komputronik.pl/category/857/dyski-ssd.html"
+      psu: "https://www.komputronik.pl/category/2869/zasilacze-komputerowe.html"
+      cooler: "https://www.komputronik.pl/category/3215/chlodzenie.html"
+      case: "https://www.komputronik.pl/category/2701/obudowy-komputerowe.html"
+
+  "Proshop":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.proshop.pl/Karta-graficzna"
+      cpu: "https://www.proshop.pl/Procesor"
+      mb: "https://www.proshop.pl/Plyta-glowna"
+      ram: "https://www.proshop.pl/RAM"
+      ssd: "https://www.proshop.pl/Dysk-SSD"
+      psu: "https://www.proshop.pl/Zasilacz-do-komputera"
+      cooler: "https://www.proshop.pl/Chlodzenie-CPU"
+      case: "https://www.proshop.pl/Obudowa-komputerowa"
+
+  "Sferis":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.sferis.pl/karty-graficzne-2889"
+      cpu: "https://www.sferis.pl/procesory-2895"
+      mb: "https://www.sferis.pl/plyty-glowne-2894"
+      ram: "https://www.sferis.pl/pamieci-ram-2893"
+      ssd: "https://www.sferis.pl/dyski-ssd-2900"
+      psu: "https://www.sferis.pl/zasilacze-pc-2896"
+      cooler: "https://www.sferis.pl/chlodzenie-komputerowe-2887"
+      case: "https://www.sferis.pl/obudowy-komputerowe-2892"
+
+  "Media Markt":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://mediamarkt.pl/e/karty-graficzne-nvidia-rtx-5060-ti"
+      mb: "https://mediamarkt.pl/e/plyty-glowne-do-komputerow"
+      ram: "https://mediamarkt.pl/e/pamiec-ram-ddr5-32-gb"
+      ssd: "https://mediamarkt.pl/e/dyski-m-2-ssd"
+      case: "https://mediamarkt.pl/e/obudowy-atx-do-komputera"
+
+  "Neonet":
+    enabled: true
+    engine: http
+    delay_s: 4
+    free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
+    categories:
+      gpu: "https://www.neonet.pl/g-7/c/4827-karty-graficzne.html"
+      cpu: "https://www.neonet.pl/g-7/c/4719-procesory.html"
+      mb: "https://www.neonet.pl/g-7/c/4717-plyty-glowne.html"
+      ram: "https://www.neonet.pl/g-7/c/4828-pamieci-ram.html"
+      ssd: "https://www.neonet.pl/g-8/c/4848-dyski-ssd.html"
+      psu: "https://www.neonet.pl/g-7/c/4831-zasilacze-komputerowe.html"
+      cooler: "https://www.neonet.pl/g-7/c/4830-chlodzenia-komputerowe.html"
+      case: "https://www.neonet.pl/g-7/c/4829-obudowy-komputerowe.html"
+
+  "Media Expert":
+    enabled: false
+    engine: http
+    delay_s: 6
+    reason: "403 przy uczciwym UA (listing, produkt, sitemap); pomijamy zamiast obchodzić blokadę"
+    categories: {}
+
+  "RTV Euro AGD":
+    enabled: false
+    engine: http
+    delay_s: 6
+    reason: "403 przy uczciwym UA (listing, produkt, regulamin); pomijamy zamiast obchodzić blokadę"
+    categories: {}

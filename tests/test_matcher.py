@@ -1,0 +1,247 @@
+from pathlib import Path
+
+import pytest
+
+from gpubot.config import load_watchlist
+from gpubot.matcher import OK, REJECTED, REVIEW, evaluate
+
+WL = load_watchlist(Path(__file__).resolve().parent.parent / "watchlist.yml")
+
+
+def ev(slot, title, extra=""):
+    return evaluate(slot, title, WL, extra)
+
+
+def model_of(slot, title):
+    r = ev(slot, title)
+    return r.model_id if r.status == OK else (r.status, r.model_id)
+
+
+# --- GPU: modele nie mogą się mieszać -------------------------------------------------
+@pytest.mark.parametrize("title,expected", [
+    ("Karta graficzna Sapphire Radeon RX 9070 PULSE 16GB GDDR6", "rx-9070"),
+    ("Sapphire PULSE AMD Radeon RX 9070 XT 16GB GDDR6", "rx-9070-xt"),
+    ("ASUS PRIME Radeon RX9070XT OC 16GB", "rx-9070-xt"),
+    ("Gigabyte GeForce RTX 5070 WINDFORCE OC 12GB GDDR7", "rtx-5070"),
+    ("MSI GeForce RTX 5070 Ti 16GB GAMING TRIO OC", "rtx-5070-ti"),
+    ("MSI GeForce RTX 5070Ti 16GB VENTUS 3X", "rtx-5070-ti"),
+    ("ASUS Dual GeForce RTX 5060 Ti 16GB GDDR7", "rtx-5060-ti-16"),
+])
+def test_gpu_models(title, expected):
+    assert model_of("gpu", title) == expected
+
+
+def test_rx9070_is_not_xt_and_5070_is_not_ti():
+    assert ev("gpu", "Radeon RX 9070 XT 16GB").model_id == "rx-9070-xt"
+    assert ev("gpu", "Radeon RX 9070 16GB").model_id == "rx-9070"
+    assert ev("gpu", "Radeon RX 9070 GRE 12GB").status == REJECTED
+    assert ev("gpu", "GeForce RTX 5070 Ti 16GB").model_id == "rtx-5070-ti"
+    assert ev("gpu", "GeForce RTX 5070 SUPER 18GB").status == REJECTED
+
+
+def test_5060ti_8gb_rejected_16gb_ok_unknown_review():
+    r8 = ev("gpu", "MSI GeForce RTX 5060 Ti 8GB VENTUS 2X")
+    assert r8.status == REJECTED and "VRAM" in r8.reason
+    assert ev("gpu", "MSI GeForce RTX 5060 Ti 16GB VENTUS 2X").status == OK
+    r = ev("gpu", "MSI GeForce RTX 5060 Ti VENTUS 2X")
+    assert r.status == REVIEW and r.missing == ["vram"]
+    assert ev("gpu", "MSI GeForce RTX 5060 Ti VENTUS 2X", extra="Pamięć: 16 GB GDDR7").status == OK
+
+
+def test_gpu_unknown_model_rejected():
+    r = ev("gpu", "GeForce RTX 5080 16GB")
+    assert r.status == REJECTED and r.reason == "poza watchlistą"
+
+
+# --- CPU ----------------------------------------------------------------------------
+@pytest.mark.parametrize("title,expected", [
+    ("Procesor AMD Ryzen 5 9600X, 3.9 GHz, 32 MB, BOX", "r5-9600x"),
+    ("AMD Ryzen 7 7800X3D, 4.2GHz, 96MB, BOX", "r7-7800x3d"),
+    ("AMD Ryzen 7 9800X3D BOX", "r7-9800x3d"),
+    ("AMD Ryzen 5 7500F, 3.7GHz, 32MB, BOX", "r5-7500f"),
+])
+def test_cpu_models(title, expected):
+    assert model_of("cpu", title) == expected
+
+
+def test_cpu_lookalikes_rejected():
+    assert ev("cpu", "AMD Ryzen 5 9600 BOX").status == REJECTED
+    assert ev("cpu", "AMD Ryzen 5 9600X3D BOX").status == REJECTED
+    assert ev("cpu", "AMD Ryzen 7 7800X BOX").status == REJECTED
+    assert ev("cpu", "AMD Ryzen 7 9800X3D BOX").model_id == "r7-9800x3d"
+
+
+def test_7500f_requires_box_and_tray_rejected():
+    assert ev("cpu", "AMD Ryzen 5 7500F, 3.7GHz, 32MB, TRAY").status == REJECTED
+    assert ev("cpu", "AMD Ryzen 5 7500F MPK").status == REJECTED
+    r = ev("cpu", "AMD Ryzen 5 7500F 3.7GHz 32MB")
+    assert r.status == REVIEW and r.missing == ["box"]
+    assert ev("cpu", "AMD Ryzen 5 7500F BOX").status == OK
+
+
+def test_allow_tray_flag(monkeypatch):
+    monkeypatch.setitem(WL.settings, "allow_oem_tray", True)
+    assert ev("cpu", "AMD Ryzen 5 9600X TRAY").status == OK
+
+
+# --- wspólne odrzucenia -----------------------------------------------------------------
+@pytest.mark.parametrize("slot,title", [
+    ("gpu", "Laptop ASUS ROG Strix G16 RTX 5070 Ti 32GB"),
+    ("gpu", "Komputer gamingowy MSI Codex Ryzen 7 RTX 5070"),
+    ("gpu", "Zestaw komputerowy Ryzen 5 9600X + RX 9070"),
+    ("gpu", "Gigabyte RX 9070 XT GAMING OC - OUTLET uszkodzone opakowanie"),
+    ("gpu", "Karta graficzna RTX 5070 używana"),
+    ("gpu", "Karta graficzna RTX 5070 powystawowa"),
+    ("cpu", "AMD Ryzen 5 9600X + płyta główna ASUS B650"),
+    ("gpu", "Wspornik karty graficznej do RTX 5070"),
+])
+def test_common_rejects(slot, title):
+    assert ev(slot, title).status == REJECTED
+
+
+# --- RAM -------------------------------------------------------------------------------
+GOOD_RAM = "Kingston FURY Beast 32GB (2x16GB) DDR5 6000MT/s CL{cl} EXPO"
+
+
+@pytest.mark.parametrize("cl", [30, 32, 34, 36])
+def test_ram_cl_accepted(cl):
+    r = ev("ram", GOOD_RAM.format(cl=cl))
+    assert r.status == OK and r.params["cl"] == cl
+
+
+@pytest.mark.parametrize("cl", [37, 38, 40])
+def test_ram_cl_rejected(cl):
+    r = ev("ram", GOOD_RAM.format(cl=cl))
+    assert r.status == REJECTED and f"CL{cl}" in r.reason
+
+
+@pytest.mark.parametrize("title", [
+    "Corsair Vengeance 32GB (1x32GB) DDR5 6000MT/s CL30 EXPO",
+    "G.Skill Trident Z5 32GB (2x16GB) DDR4 3600MT/s CL16",
+    "Kingston FURY 16GB (2x8GB) DDR5 6000MT/s CL30 EXPO",
+    "Kingston FURY 64GB (2x32GB) DDR5 6000MT/s CL30 EXPO",
+    "Kingston FURY 64GB (4x16GB) DDR5 6000MT/s CL30 EXPO",
+    "Kingston FURY Impact 32GB (2x16GB) DDR5 5600MT/s CL30 SO-DIMM",
+    "Kingston FURY 32GB (2x16GB) DDR5 6400MT/s CL32 EXPO",
+    "Kingston FURY 32GB (2x16GB) DDR5 6000MT/s CL30 XMP",
+])
+def test_ram_wrong_variants_rejected(title):
+    assert ev("ram", title).status == REJECTED
+
+
+def test_ram_missing_cl_goes_to_review_not_ranking():
+    r = ev("ram", "Pamięć RAM Lexar THOR 32GB (2x16GB) DDR5 6000MT/s EXPO")
+    assert r.status == REVIEW and "CL" in r.missing
+    assert ev("ram", "Pamięć RAM Lexar THOR 32GB (2x16GB) DDR5 6000MT/s EXPO", extra="Opóźnienia: CL30").status == OK
+
+
+def test_ram_timing_notation_and_polish_title():
+    r = ev("ram", "Pamięć DDR5 G.Skill Flare X5 32GB (2x16GB) 6000MHz 30-38-38-96 EXPO")
+    assert r.status == OK and r.params["cl"] == 30
+    assert ev("ram", "Pamięć DDR5 32GB (2 x 16GB) 6000 MT/s CL36 AMD EXPO").status == OK
+
+
+# --- SSD -------------------------------------------------------------------------------
+def test_ssd_ok_and_rejects():
+    assert ev("ssd", "Dysk SSD Samsung 990 EVO Plus 1TB M.2 PCIe Gen4 NVMe 7150/6300 MB/s").status == OK
+    assert ev("ssd", "Dysk SSD Kingston NV3 1TB M.2 PCIe 4.0 NVMe 6000MB/s").status == OK
+    assert ev("ssd", "Dysk SSD WD Black SN850X 1TB M.2 PCIe Gen4 NVMe 7300MB/s").params["gen"] == 4
+    assert ev("ssd", "Dysk SSD Kingston NV2 1TB M.2 PCIe 3.0 NVMe 3500MB/s").status == REJECTED
+    assert ev("ssd", "Dysk SSD Crucial T705 1TB M.2 PCIe Gen5 NVMe 13600MB/s").status == REJECTED
+    assert ev("ssd", "Dysk SSD Crucial MX500 1TB SATA 2.5\"").status == REJECTED
+    assert ev("ssd", "Dysk SSD Samsung 990 EVO Plus 2TB M.2 PCIe Gen4 NVMe 7250MB/s").status == REJECTED
+    assert ev("ssd", "Dysk SSD Samsung 990 EVO Plus 500GB M.2 PCIe Gen4 NVMe 7000MB/s").status == REJECTED
+    assert ev("ssd", "Dysk SSD Samsung T7 1TB USB-C zewnętrzny").status == REJECTED
+    assert ev("ssd", "Dysk SSD Crucial P3 Plus 1TB M.2 PCIe Gen4 NVMe 5000MB/s QLC").status == REJECTED
+    assert ev("ssd", "Dysk SSD Lexar NM790 1TB M.2 PCIe Gen4 NVMe 7400MB/s bez DRAM").status == REJECTED
+
+
+def test_ssd_read_below_5000_and_missing_data():
+    assert ev("ssd", "Dysk SSD XYZ 1TB M.2 PCIe Gen4 NVMe 4800MB/s").status == REJECTED
+    r = ev("ssd", "Dysk SSD Lexar NM790 1TB M.2 NVMe")
+    assert r.status == REVIEW and "PCIe" in r.missing and "odczyt" in r.missing
+
+
+def test_ssd_gen_inferred_from_read_speed():
+    r = ev("ssd", "Dysk SSD Kingston KC3000 1TB M.2 NVMe 7000MB/s")
+    assert r.status == OK and r.params["gen_inferred"] is True
+
+
+# --- Zasilacz --------------------------------------------------------------------------
+def test_psu_ok_and_rejects():
+    ok = "Zasilacz MSI MAG A750GL PCIE5 750W 80 PLUS Gold ATX 3.1 modularny"
+    r = ev("psu", ok)
+    assert r.status == OK and r.params["watts"] == 750
+    assert ev("psu", "Zasilacz Corsair RM850e 850W 80 PLUS Gold ATX 3.1 Full Modular").status == OK
+    assert ev("psu", "Zasilacz be quiet! Pure Power 12 M 750W 80 PLUS Gold ATX 3.1 semi-modular").status == OK
+    assert ev("psu", "Zasilacz Seasonic Focus 750W 80 PLUS Platinum ATX 3.1 modularny").status == OK
+    assert ev("psu", "Zasilacz 750W 80 PLUS Gold ATX 3.0 modularny").status == REJECTED
+    assert ev("psu", "Zasilacz 750W 80 PLUS Bronze ATX 3.1 modularny").status == REJECTED
+    assert ev("psu", "Zasilacz 750W 80 PLUS Gold ATX 3.1 niemodularny").status == REJECTED
+    assert ev("psu", "Zasilacz 550W 80 PLUS Gold ATX 3.1 modularny").status == REJECTED
+    assert ev("psu", "Zasilacz awaryjny UPS 850W").status == REJECTED
+    assert ev("psu", "Zasilacz do laptopa 65W").status == REJECTED
+
+
+def test_psu_missing_atx31_goes_to_review():
+    r = ev("psu", "Zasilacz Silentium PC Supremo 750W 80 PLUS Gold modularny")
+    assert r.status == REVIEW and r.missing == ["ATX 3.1"]
+
+
+# --- Płyta główna ----------------------------------------------------------------------
+def test_mb_ok_variants():
+    assert ev("mb", "Płyta główna ASUS PRIME B650-PLUS WIFI (AM5, DDR5, ATX)").status == OK
+    assert ev("mb", "MSI PRO B850-P WIFI (B850, AM5, ATX, DDR5)").status == OK
+    assert ev("mb", "Gigabyte B650M K (AM5, mATX, DDR5)").status == OK
+    assert ev("mb", "ASUS TUF GAMING B650M-PLUS AM5 DDR5").params["form"] == "mATX"
+    assert ev("mb", "ASRock X870 Pro RS (AM5, ATX, DDR5)").status == OK
+
+
+def test_mb_rejects():
+    assert ev("mb", "ASUS TUF GAMING X870E-PLUS WIFI (AM5, ATX, DDR5)").status == REJECTED   # X870E poza limitem
+    assert ev("mb", "MSI PRO B550-A (AM4, ATX, DDR4)").status == REJECTED
+    assert ev("mb", "ASUS PRIME B760-PLUS (LGA1700, DDR5, ATX)").status == REJECTED
+    assert ev("mb", "ASUS ROG STRIX B650E-I GAMING WIFI (AM5, Mini-ITX, DDR5)").status == REJECTED
+    assert ev("mb", "ASUS PRIME A620M-A (AM5, mATX, DDR5)").status == REJECTED
+
+
+def test_mb_missing_form_factor_is_review():
+    r = ev("mb", "ASUS PRIME B650 WIFI")
+    assert r.status == REVIEW and r.missing == ["format"]
+    assert ev("mb", "ASUS PRIME B650 WIFI", extra="Format płyty: ATX").status == OK
+
+
+# --- Chłodzenie CPU --------------------------------------------------------------------
+def test_cooler_ok_and_rejects():
+    r = ev("cooler", "Thermalright Peerless Assassin 120 SE AM5 TDP 260W 120mm")
+    assert r.status == OK
+    assert ev("cooler", "Chłodzenie wodne Arctic Liquid Freezer III 360 AM5").status == REJECTED
+    assert ev("cooler", "Chłodzenie CPU DeepCool AK400 AM5 TDP 220W").status == OK
+    assert ev("cooler", "Chłodzenie CPU low profile AM5 TDP 95W").status == REJECTED
+    assert ev("cooler", "Chłodzenie CPU Noctua NH-U12S AM4 TDP 140W 120mm").status == REJECTED
+    assert ev("cooler", "Chłodzenie CPU Cooler 92mm AM5 TDP 100W").status == REJECTED
+    assert ev("cooler", "Wentylator 120mm ARGB do obudowy").status == REJECTED
+
+
+def test_cooler_missing_am5_or_tdp_is_review():
+    assert ev("cooler", "Chłodzenie CPU Scythe Fuma 3 120mm").status == REVIEW
+    r = ev("cooler", "Chłodzenie CPU DeepCool AK620 AM5")
+    assert r.status == REVIEW and r.missing == ["TDP"]
+
+
+# --- Obudowa ---------------------------------------------------------------------------
+def test_case_ok_and_reject():
+    t = "Obudowa Montech Air 903 Max Mid Tower ATX mesh 4x wentylator, GPU do 400 mm"
+    assert ev("case", t).status == OK
+    assert ev("case", "Obudowa Fractal Design Pop Air Mid Tower ATX mesh 3 wentylatory GPU 405 mm").status == OK
+    assert ev("case", "Obudowa Mini Tower mATX mesh 2x wentylator GPU 330 mm").status == REJECTED
+    assert ev("case", "Obudowa Mid Tower ATX mesh 1x wentylator GPU 380 mm").status == REJECTED
+    assert ev("case", "Obudowa Mid Tower ATX mesh 2x wentylator GPU 320 mm").status == REJECTED
+    assert ev("case", "Obudowa dysku zewnętrznego M.2 NVMe").status == REJECTED
+    assert ev("case", "Obudowa podwodna do aparatu").status == REJECTED
+
+
+def test_case_no_data_goes_to_review():
+    r = ev("case", "Obudowa MSI MAG FORGE 320R AIRFLOW")
+    assert r.status == REVIEW
+    assert {"klasa wieży (mid tower)", "liczba wentylatorów", "max długość GPU"} <= set(r.missing)
