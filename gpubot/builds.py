@@ -1,0 +1,129 @@
+"""Warianty zestawów: koszt, zgodność, budżet, koszyk w jednym sklepie."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .config import SLOTS, Build, ShopConfig, Watchlist
+from .models import Offer
+from .ranking import best
+
+
+@dataclass
+class Basket:
+    shop: str
+    items_total: float
+    shipping: float
+    shipping_estimated: bool
+    total: float
+    items: dict[str, Offer]
+
+
+@dataclass
+class BuildResult:
+    id: str
+    gpu: str
+    cpu: str
+    parts: dict[str, Offer | None]
+    total: float                       # suma price_effective znalezionych części
+    complete: bool
+    missing: list[str]
+    budget_pln: float
+    budget_diff: float | None          # budżet - suma (dodatnia = mieści się); None gdy zestaw niekompletny
+    within_budget: bool | None
+    min_psu_watts: int
+    errors: list[str] = field(default_factory=list)      # niezgodności (zestaw nie jest poprawny)
+    warnings: list[str] = field(default_factory=list)    # uwagi (wywnioskowane parametry, szacowana dostawa)
+    basket: Basket | None = None
+    basket_diff: float | None = None
+
+
+def psu_min_watts(wl: Watchlist, gpu_id: str) -> int:
+    return max(wl.psu_by_gpu[gpu_id] + wl.psu_margin_w, wl.slots["psu"].spec["min_watts"])
+
+
+def _pick_parts(offers: list[Offer], wl: Watchlist, build: Build, min_w: int) -> dict[str, Offer | None]:
+    parts: dict[str, Offer | None] = {}
+    for slot in SLOTS:
+        if slot == "gpu":
+            parts[slot] = best(offers, wl, slot, model_id=build.gpu)
+        elif slot == "cpu":
+            parts[slot] = best(offers, wl, slot, model_id=build.cpu)
+        elif slot == "psu":
+            parts[slot] = best(offers, wl, slot, min_watts=min_w)
+        else:
+            parts[slot] = best(offers, wl, slot)
+    return parts
+
+
+def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    mb, ram, psu, case, cooler = (parts.get(s) for s in ("mb", "ram", "psu", "case", "cooler"))
+    if mb and mb.params.get("socket") not in (None, "AM5"):
+        errors.append(f"płyta {mb.params.get('socket')} nie pasuje do procesora AM5")
+    if mb and ram and mb.params.get("memory") not in (None, "DDR5"):
+        errors.append(f"płyta z pamięcią {mb.params.get('memory')}, a RAM to DDR5")
+    if ram and ram.params.get("type") not in (None, "DDR5"):
+        errors.append(f"RAM {ram.params.get('type')} zamiast DDR5")
+    if psu and (psu.params.get("watts") or 0) < min_w:
+        errors.append(f"zasilacz {psu.params.get('watts')} W < wymagane {min_w} W dla tego GPU")
+    if case:
+        need = wl.slots["case"].spec["min_gpu_length_mm"]
+        if (case.params.get("gpu_len_mm") or 0) < need:
+            errors.append(f"obudowa: maks. długość GPU {case.params.get('gpu_len_mm')} mm < {need} mm")
+    if cooler and not cooler.params.get("am5") and cooler.params.get("socket_other_only", False):
+        errors.append("chłodzenie bez wsparcia AM5")
+    for slot, o in parts.items():
+        if not o:
+            continue
+        if o.params.get("gen_inferred") or o.params.get("socket_inferred"):
+            warnings.append(f"{slot}: parametr wywnioskowany (nie podany wprost) - {o.shop}")
+        if o.shipping_estimated:
+            warnings.append(f"{slot}: nieznany koszt dostawy w {o.shop} (przyjęto 0 zł)")
+    return errors, warnings
+
+
+def cheapest_basket(offers: list[Offer], wl: Watchlist, build: Build, min_w: int,
+                    shops: dict[str, ShopConfig] | None = None) -> Basket | None:
+    """Najtańszy sklep, który ma wszystkie części naraz; dostawa liczona raz."""
+    best_basket: Basket | None = None
+    for shop in sorted({o.shop for o in offers}):
+        shop_offers = [o for o in offers if o.shop == shop]
+        parts = _pick_parts(shop_offers, wl, build, min_w)
+        if any(p is None for p in parts.values()):
+            continue
+        items_total = round(sum(p.price_best for p in parts.values()), 2)
+        threshold = shops[shop].free_shipping_from if shops and shop in shops else None
+        known = [p.shipping for p in parts.values() if p.shipping is not None]
+        estimated = not known
+        if threshold is not None and items_total >= threshold:
+            ship = 0.0
+            estimated = False
+        else:
+            ship = min(known) if known else 0.0
+        total = round(items_total + ship, 2)
+        if best_basket is None or total < best_basket.total:
+            best_basket = Basket(shop, items_total, ship, estimated, total, parts)
+    return best_basket
+
+
+def evaluate_build(build: Build, offers: list[Offer], wl: Watchlist,
+                   shops: dict[str, ShopConfig] | None = None) -> BuildResult:
+    min_w = psu_min_watts(wl, build.gpu)
+    parts = _pick_parts(offers, wl, build, min_w)
+    missing = [s for s, o in parts.items() if o is None]
+    total = round(sum(o.price_effective for o in parts.values() if o), 2)
+    complete = not missing
+    errors, warnings = check_compat(parts, wl, min_w)
+    diff = round(wl.budget_pln - total, 2) if complete else None
+    res = BuildResult(build.id, build.gpu, build.cpu, parts, total, complete, missing, wl.budget_pln, diff,
+                      (diff >= 0) if diff is not None else None, min_w, errors, warnings)
+    if complete:
+        res.basket = cheapest_basket(offers, wl, build, min_w, shops)
+        if res.basket:
+            res.basket_diff = round(wl.budget_pln - res.basket.total, 2)
+    return res
+
+
+def evaluate_all(offers: list[Offer], wl: Watchlist, shops: dict[str, ShopConfig] | None = None) -> list[BuildResult]:
+    return [evaluate_build(b, offers, wl, shops) for b in wl.builds]
