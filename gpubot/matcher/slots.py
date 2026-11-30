@@ -132,7 +132,19 @@ def _psu(t: str, spec: dict) -> MatchResult:
     for key, label in (("watts", "moc"), ("atx", "ATX 3.1"), ("efficiency", "80 PLUS"), ("modular", "modularność")):
         if key not in p:
             miss.append(label)
+    brands = spec.get("trusted_brands") or []
+    if brands:
+        found = next((b for b in brands if _brand_regex(b).search(t)), None)
+        if found:
+            p["brand"] = found
+        else:
+            miss.append("marka spoza listy zaufanych")
     return _finish("psu", p, v, miss)
+
+
+def _brand_regex(brand: str) -> re.Pattern:
+    tokens = [re.escape(x) for x in norm(brand).replace("!", "").split()]
+    return re.compile(r"(?<![a-z0-9])" + r"[\s-]?".join(tokens) + r"(?![a-z0-9])", re.I)
 
 
 def _mb(t: str, spec: dict) -> MatchResult:

@@ -16,7 +16,7 @@ SPEC_KEYS: dict[str, set[str]] = {
     "mb": {"socket", "chipsets", "form_factors"},
     "ram": {"type", "total_gb", "modules", "speeds_mts", "cl_min", "cl_max", "expo"},
     "ssd": {"capacity_tb", "pcie_gen", "min_read_mbs", "reject_qlc_without_dram"},
-    "psu": {"atx", "min_efficiency", "modular", "min_watts"},
+    "psu": {"atx", "min_efficiency", "modular", "min_watts", "prefer_watts", "prefer_within_pct", "trusted_brands"},
     "cooler": {"type", "socket", "fan_mm", "min_tdp_w"},
     "case": {"form", "tower", "mesh_front", "min_fans", "min_gpu_length_mm"},
 }
@@ -263,6 +263,15 @@ def _check_spec(slot: str, spec: dict, err: list[str]) -> None:
             err.append(f"{w}.modular: lista z wartości full/semi")
         if not isinstance(spec.get("min_watts"), int) or not 300 <= spec["min_watts"] <= 2000:
             err.append(f"{w}.min_watts: liczba całkowita 300-2000")
+        pw = spec.get("prefer_watts")
+        if pw is not None and (not isinstance(pw, int) or not 300 <= pw <= 2000):
+            err.append(f"{w}.prefer_watts: liczba całkowita 300-2000 lub brak")
+        pp = spec.get("prefer_within_pct", 10)
+        if not _num(pp, False) or not 0 <= pp <= 100:
+            err.append(f"{w}.prefer_within_pct: liczba 0-100")
+        tb = spec.get("trusted_brands", [])
+        if not isinstance(tb, list) or not all(isinstance(b, str) and b.strip() for b in tb):
+            err.append(f"{w}.trusted_brands: lista niepustych nazw marek (może być pusta)")
     elif slot == "cooler":
         if spec.get("type") != "air_tower":
             err.append(f"{w}.type: obsługiwany tylko air_tower")

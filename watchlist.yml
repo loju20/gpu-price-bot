@@ -67,6 +67,24 @@ slots:
       min_efficiency: gold        # gold, platinum lub titanium
       modular: [full, semi]
       min_watts: 650              # dolna granica slotu; w zestawie wiąże tabela psu_by_gpu
+      # Preferencja mocy: gdy oferta o mocy >= prefer_watts kosztuje najwyżej prefer_within_pct %
+      # więcej niż najtańsza spełniająca wymagania, wybieramy mocniejszy zasilacz (ranking, etap 3).
+      prefer_watts: 750
+      prefer_within_pct: 10
+      # Bezpieczeństwo: Gold+ i ATX 3.1 (wyżej) oraz marki z tej listy (lista do Twojej edycji).
+      # Oferta innej marki trafia do "do weryfikacji", nie do rankingu. Pusta lista = bez filtra marek.
+      trusted_brands:
+        - Corsair
+        - Seasonic
+        - be quiet!
+        - MSI
+        - Fractal Design
+        - Super Flower
+        - Thermaltake
+        - Cooler Master
+        - ASUS
+        - Gigabyte
+        - Endorfy
 
   cooler:
     mode: spec

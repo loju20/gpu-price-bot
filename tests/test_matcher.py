@@ -184,8 +184,21 @@ def test_psu_ok_and_rejects():
 
 
 def test_psu_missing_atx31_goes_to_review():
-    r = ev("psu", "Zasilacz Silentium PC Supremo 750W 80 PLUS Gold modularny")
+    r = ev("psu", "Zasilacz Corsair RM750e 750W 80 PLUS Gold modularny")
     assert r.status == REVIEW and r.missing == ["ATX 3.1"]
+
+
+def test_psu_untrusted_brand_goes_to_review_and_extra_can_not_fix_it():
+    r = ev("psu", "Zasilacz Silentium PC Supremo 750W 80 PLUS Gold ATX 3.1 modularny")
+    assert r.status == REVIEW and r.missing == ["marka spoza listy zaufanych"]
+    ok = ev("psu", "Zasilacz be quiet! Straight Power 12 750W 80 PLUS Platinum ATX 3.1 modularny")
+    assert ok.status == OK and ok.params["brand"] == "be quiet!"
+    assert ev("psu", "Zasilacz MSI MAG A850GL PCIE5 850W 80 PLUS Gold ATX 3.1 modularny").params["brand"] == "MSI"
+
+
+def test_psu_brand_filter_off_when_list_empty(monkeypatch):
+    monkeypatch.setitem(WL.slots["psu"].spec, "trusted_brands", [])
+    assert ev("psu", "Zasilacz Silentium PC Supremo 750W 80 PLUS Gold ATX 3.1 modularny").status == OK
 
 
 # --- Płyta główna ----------------------------------------------------------------------

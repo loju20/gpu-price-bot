@@ -109,3 +109,14 @@ def test_missing_file_message():
     with pytest.raises(ConfigError) as e:
         load_watchlist(ROOT / "nie-ma.yml")
     assert "Brak pliku" in e.value.errors[0]
+
+
+def test_psu_preference_config_validated():
+    wl = load_watchlist(ROOT / "watchlist.yml")
+    spec = wl.slots["psu"].spec
+    assert spec["prefer_watts"] == 750 and spec["prefer_within_pct"] == 10 and "Corsair" in spec["trusted_brands"]
+    d = raw_watch()
+    d["slots"]["psu"]["spec"]["prefer_within_pct"] = 150
+    d["slots"]["psu"]["spec"]["trusted_brands"] = "Corsair"
+    msg = errors_of(parse_watchlist, d)
+    assert "prefer_within_pct" in msg and "trusted_brands" in msg
