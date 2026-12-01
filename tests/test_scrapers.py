@@ -273,3 +273,19 @@ def test_spec_text_extraction_tables_and_definition_lists():
     from gpubot.scrapers.product import parse_product_page
     info = parse_product_page("<table><tr><td>Chipset</td><td>B650</td></tr></table><dl><dt>Format</dt><dd>mATX</dd></dl>")
     assert "Chipset: B650" in info.spec_text and "Format: mATX" in info.spec_text
+
+
+def test_enrich_review_keeps_going_until_it_finds_matches():
+    bad = "<table><tr><th>Typ obudowy</th><td>Mini Tower</td></tr></table>"
+    good = ("<table><tr><th>Typ obudowy</th><td>Middle Tower</td></tr><tr><th>Standard płyty</th><td>ATX</td></tr>"
+            "<tr><th>Front</th><td>Mesh</td></tr><tr><th>Maksymalna długość karty graficznej</th><td>380 mm</td></tr>"
+            "<tr><th>Liczba zainstalowanych wentylatorów</th><td>3</td></tr></table>")
+    offers, pages = [], {}
+    for i in range(9):                       # 8 tanich, odrzuconych po sprawdzeniu + 1 droga, pasująca
+        u = f"https://x/c/{i}"
+        offers.append(mk("x", "case", 200 + i, None, url=u, title=f"Obudowa {i}", match_status="review"))
+        pages[u] = bad if i < 8 else good
+    ff = FakeFetcher(pages)
+    runner.enrich_review(ff, offers, WL, per_slot=6, log=lambda s: None)
+    assert [o.url for o in offers] == ["https://x/c/8"] and offers[0].match_status == "ok"
+    assert len(ff.calls) == 9                # nie zatrzymało się na pierwszych 6

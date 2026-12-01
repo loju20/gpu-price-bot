@@ -182,8 +182,13 @@ def enrich_review(fetcher: Fetcher, offers: list[Offer], wl: Watchlist, per_slot
     Zwraca liczbę ofert, które po uzupełnieniu zmieniły status (ok lub rejected)."""
     changed = 0
     for slot in SPEC_SLOTS_ENRICH:
-        todo = sorted((o for o in offers if o.slot == slot and o.match_status == "review"), key=lambda o: o.price_list)[:per_slot]
+        todo = sorted((o for o in offers if o.slot == slot and o.match_status == "review"), key=lambda o: o.price_list)
+        fetched = found = 0
         for o in todo:
+            # idziemy po liście od najtańszych, aż znajdziemy 3 pasujące albo wyczerpiemy limit pobrań (2 × per_slot)
+            if found >= 3 or fetched >= per_slot * 2:
+                break
+            fetched += 1
             try:
                 info = parse_product_page(fetcher.get(o.url))
             except FetchError as e:
@@ -202,6 +207,7 @@ def enrich_review(fetcher: Fetcher, offers: list[Offer], wl: Watchlist, per_slot
             if m.status != o.match_status:
                 changed += 1
             o.match_status, o.params, o.reject_reason = m.status, m.params, ",".join(m.missing) or m.reason
+            found += m.status == "ok"
             finalize(o, wl.settings["suspicious_promo_pct"])
     offers[:] = [o for o in offers if o.match_status != "rejected"]
     return changed
