@@ -1,7 +1,7 @@
 # Sklepy i adresy kategorii (z sondy etapu 1b). Tylko ścieżki dozwolone przez robots.txt.
 # Uczciwy User-Agent; bez przeglądarki i maskowania. delay_s = odstęp między zapytaniami do sklepu.
 
-user_agent: "gpu-price-bot/0.1 (hobby, non-commercial price monitor; contact: see project repo, URL pending)"
+user_agent: "gpu-price-bot/0.1 (hobby, non-commercial price monitor; +https://github.com/loju20/gpu-price-bot)"
 
 shops:
   "x-kom":

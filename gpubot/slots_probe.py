@@ -18,7 +18,7 @@ import requests
 
 from .robots import Robots
 
-UA = "gpu-price-bot/0.1 (hobby, non-commercial price monitor; contact: see project repo, URL pending)"
+UA = "gpu-price-bot/0.1 (hobby, non-commercial price monitor; +https://github.com/loju20/gpu-price-bot)"
 HEADERS = {"User-Agent": UA, "Accept-Language": "pl-PL,pl;q=0.9", "Accept": "text/html,application/xhtml+xml"}
 CACHE = Path("data/cache/slots")
 DELAY = 3.0
