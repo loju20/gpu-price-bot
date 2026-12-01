@@ -15,7 +15,7 @@ Wszystko działa za darmo: Python, GitHub Actions i GitHub Pages w publicznym re
 | SSD | spec | 1 TB, M.2 NVMe PCIe Gen4, odczyt ≥ 5000 MB/s, bez QLC bez cache |
 | Zasilacz | spec | ATX 3.1, 80 PLUS Gold+, modularny, moc dobrana do GPU, zaufane marki; jeśli 750 W kosztuje do 10% więcej, wybieramy 750 W |
 | Chłodzenie | spec | wieżowe powietrzne 120/140 mm, AM5, TDP ≥ 150 W |
-| Obudowa | spec | ATX mid tower, przód mesh, min. 2 wentylatory, karta ≥ 340 mm |
+| Obudowa | spec | ATX mid tower, karta ≥ 340 mm (mesh z przodu i min. 2 wentylatory: odrzucamy tylko przy wprost sprzecznych danych, brak danych = ostrzeżenie) |
 
 Tryb **model** = dokładna nazwa (RX 9070 ≠ RX 9070 XT, RTX 5060 Ti 16GB ≠ 8GB). Tryb **spec** = bot wybiera najtańszą ofertę spełniającą wymagania.
 Oferty, którym brakuje danych (np. brak CL w tytule), trafiają do zakładki **Do weryfikacji** zamiast do rankingu.

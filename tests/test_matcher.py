@@ -257,7 +257,14 @@ def test_case_ok_and_reject():
 def test_case_no_data_goes_to_review():
     r = ev("case", "Obudowa MSI MAG FORGE 320R AIRFLOW")
     assert r.status == REVIEW
-    assert {"klasa wieży (mid tower)", "liczba wentylatorów", "max długość GPU"} <= set(r.missing)
+    assert {"klasa wieży (mid tower)", "max długość GPU"} <= set(r.missing)
+
+
+def test_case_without_mesh_and_fan_data_is_ok_with_warning():
+    spec = "Typ obudowy|Midi Tower|Standard płyty|ATX|Maksymalna długość karty graficznej|380 mm"
+    r = ev("case", "Obudowa Test Case", spec)
+    assert r.status == OK and r.params["unverified"] == ["przód mesh/airflow", "liczba wentylatorów"]
+    assert ev("case", "Obudowa Test Case 1x wentylator", spec).status == REJECTED      # wprost sprzeczne z wymaganiem
 
 
 # --- parametry ze stron produktów (tekst po nagłówku "Specyfikacja") --------------------------------------------

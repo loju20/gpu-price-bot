@@ -210,10 +210,13 @@ def _case(t: str, spec: dict) -> MatchResult:
         miss.append("klasa wieży (mid tower)")
     if not p["atx"]:
         miss.append("format ATX")
+    unverified = []   # brak tych danych nie blokuje oferty (sklepy rzadko je podają), ale zostaje ostrzeżenie
     if spec.get("mesh_front") and not p["mesh"]:
-        miss.append("przód mesh/airflow")
+        unverified.append("przód mesh/airflow")
     if "fans" not in p:
-        miss.append("liczba wentylatorów")
+        unverified.append("liczba wentylatorów")
+    if unverified:
+        p["unverified"] = unverified
     if "gpu_len_mm" not in p:
         miss.append("max długość GPU")
     return _finish("case", p, v, miss)

@@ -78,6 +78,8 @@ def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int) -> t
             continue
         if o.params.get("gen_inferred") or o.params.get("socket_inferred"):
             warnings.append(f"{slot}: parametr wywnioskowany (nie podany wprost) - {o.shop}")
+        if o.params.get("unverified"):
+            warnings.append(f"{slot}: niepotwierdzone: {', '.join(o.params['unverified'])} - {o.shop}")
         if o.shipping_estimated:
             warnings.append(f"{slot}: nieznany koszt dostawy w {o.shop} (przyjęto 0 zł)")
     return errors, warnings
