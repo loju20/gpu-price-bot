@@ -199,7 +199,7 @@ def test_recommend_when_nothing_fits_reports_closest_and_overshoot(monkeypatch):
 def test_recommend_ignores_incomplete_and_incompatible():
     from gpubot.builds import recommend
     rec = recommend(evaluate_all([o for o in catalog("x") if o.slot != "case"], WL), WL)
-    assert rec == {"in_budget": None, "closest": None, "closest_over_by": None}
+    assert rec["in_target"] is None and rec["in_budget"] is None and rec["closest"] is None and rec["pick"] is None
 
 
 def test_min_price_floor_skips_suspiciously_cheap_offers(monkeypatch):
@@ -232,3 +232,49 @@ def test_weak_cooler_rejected_for_x3d_but_fine_for_9600x():
 def test_cooler_without_known_tdp_never_enters_ranking():
     c = mk("x", "cooler", 99, params={"am5": True}, url="https://x/cool/unknown")
     assert best([c], WL, "cooler", min_tdp=150) is None
+
+
+# --- cel 8000 zł, limit 8500 zł ----------------------------------------------------------------------------------------
+def budget_market():
+    """Rynek: 9070 + 9600X = 5600 zł (A), 9070 XT + 9600X = 8200 zł (B: ponad cel, w limicie), 9060 XT + 9600X = 5800 zł (J)."""
+    return catalog("x") + [mk("x", "gpu", 5000, "rx-9070-xt"), mk("x", "gpu", 2600, "rx-9060-xt-16")]
+
+
+def test_recommend_prefers_target_over_stronger_gpu_above_target():
+    from gpubot.builds import recommend, target_of
+    assert target_of(WL) == 8000 and WL.budget_pln == 8500
+    res = {r.id: r for r in evaluate_all(budget_market(), WL)}
+    assert res["A"].total == 5600 and res["B"].total == 8200 and res["J"].total == 5800
+    rec = recommend(list(res.values()), WL)
+    assert rec["in_target"] == "A"                  # w celu 8000: najlepsze GPU to RX 9070 (9060 XT słabsze)
+    assert rec["in_budget"] == "B"                  # w limicie 8500: mocniejsze RX 9070 XT
+    assert rec["pick"] == "A" and rec["target"] == 8000
+
+
+def test_limit_used_when_nothing_fits_target(monkeypatch):
+    from gpubot.builds import recommend
+    monkeypatch.setattr(WL, "budget_target_pln", 5000)
+    rec = recommend(evaluate_all(budget_market(), WL), WL)
+    assert rec["in_target"] is None and rec["in_budget"] == "B" and rec["pick"] == "B"
+
+
+def test_closest_when_nothing_fits_limit(monkeypatch):
+    from gpubot.builds import recommend
+    monkeypatch.setattr(WL, "budget_pln", 5000)
+    monkeypatch.setattr(WL, "budget_target_pln", 4500)
+    rec = recommend(evaluate_all(budget_market(), WL), WL)
+    assert rec["in_budget"] is None and rec["pick"] == "A" and rec["closest_over_by"] == 600
+
+
+def test_target_cannot_exceed_limit():
+    import yaml
+    from gpubot.config import ConfigError, parse_watchlist
+    from tests.test_config import raw_watch
+    d = raw_watch()
+    d["budget_target_pln"] = 9000
+    try:
+        parse_watchlist(d)
+    except ConfigError as e:
+        assert "budget_target_pln" in str(e)
+    else:
+        raise AssertionError("brak błędu walidacji")

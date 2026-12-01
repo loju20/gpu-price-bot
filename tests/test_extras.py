@@ -51,7 +51,7 @@ def test_allegro_flow_with_fake_api(monkeypatch):
         return Resp(200, {"items": {"regular": [], "promoted": []}})
 
     out = allegro.fetch_offers(WL, "t", log=lambda s: None, get=get, post=post, sleep=lambda s: None)
-    assert [o.model_id for o in out] == ["rtx-5070-ti"] and seen["auth"].startswith("Basic ") and len(seen["phrases"]) == 9
+    assert [o.model_id for o in out] == ["rtx-5070-ti"] and seen["auth"].startswith("Basic ") and len(seen["phrases"]) == 12
 
 
 def test_allegro_token_failure_is_reported_not_raised(monkeypatch):

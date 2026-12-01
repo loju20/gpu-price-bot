@@ -41,22 +41,30 @@ function codeBadge(o) {
   return badge("kod " + o.code + " (niezweryfikowany)", "warn");
 }
 const budgetText = (diff) => (diff == null ? null : diff >= 0 ? "mieści się, zostaje " + zl(diff) : "przekracza budżet o " + zl(-diff));
+// Cel (np. 8000 zł) i limit maksymalny (np. 8500 zł)
+function budgetStatus(cost, d) {
+  const target = d.recommendation && d.recommendation.target ? d.recommendation.target : d.budget;
+  if (cost <= target) return { cls: "ok", text: "w celu " + zl(target) + " (zostaje " + zl(target - cost) + ")" };
+  if (cost <= d.budget) return { cls: "warn", text: "powyżej celu o " + zl(cost - target) + ", w limicie " + zl(d.budget) + " (zostaje " + zl(d.budget - cost) + ")" };
+  return { cls: "bad", text: "przekracza limit " + zl(d.budget) + " o " + zl(cost - d.budget) };
+}
 
 /* ---------- Zestawy ---------- */
 function renderBuilds(d) {
   const root = document.getElementById("tab-builds");
   root.replaceChildren();
   const rec = d.recommendation || {};
-  const pickId = rec.in_budget || rec.closest;
-  const pick = d.builds.find((b) => b.id === pickId);
+  const pick = d.builds.find((b) => b.id === rec.pick);
   if (pick) {
-    const fits = !!rec.in_budget;
-    const diff = d.budget - pick.cost;
-    root.append(h("div", { class: "hero" + (fits ? "" : " warn") },
-      h("div", { class: "label" }, fits ? "Rekomendacja: najmocniejsze GPU w budżecie" : "Nic nie mieści się w budżecie, najbliższy wariant"),
+    const st = budgetStatus(pick.cost, d);
+    const label = rec.in_target ? "Rekomendacja: najmocniejsze GPU w celu " + zl(rec.target)
+      : rec.in_budget ? "Rekomendacja: powyżej celu " + zl(rec.target) + ", ale w limicie " + zl(d.budget)
+      : "Nic nie mieści się w limicie " + zl(d.budget) + ", najbliższy wariant";
+    root.append(h("div", { class: "hero" + (rec.in_target ? "" : " warn") },
+      h("div", { class: "label" }, label),
       h("h2", {}, "Wariant " + pick.id + ": " + pick.gpu_label + " + " + pick.cpu_label),
       h("div", { class: "row" },
-        h("div", {}, h("div", { class: "big" }, zl(pick.cost)), h("div", { class: "diff " + (diff >= 0 ? "ok" : "bad") }, budgetText(diff) + " (budżet " + zl(d.budget) + ")")),
+        h("div", {}, h("div", { class: "big" }, zl(pick.cost)), h("div", { class: "diff " + st.cls }, st.text)),
         h("div", { class: "muted" }, "Koszt = tańsza z metod: suma najtańszych części albo koszyk w jednym sklepie")),
       h("div", { class: "core" }, ["gpu", "cpu", "mb", "ram"].filter((s) => pick.parts[s]).map((s) => {
         const o = pick.parts[s];
@@ -71,7 +79,8 @@ function renderBuilds(d) {
   const cards = h("div", { class: "cards" });
   for (const b of d.builds) {
     const pct = Math.min(100, Math.round((b.cost / b.budget) * 100));
-    const diff = b.complete ? b.budget - b.cost : null;
+    const st = b.complete ? budgetStatus(b.cost, d) : null;
+    const targetPct = Math.round(((d.recommendation && d.recommendation.target ? d.recommendation.target : d.budget) / b.budget) * 100);
     const rows = (slots, core) => slots.map((s) => {
       const o = b.parts[s];
       const name = s === "gpu" ? b.gpu_label : s === "cpu" ? b.cpu_label : null;
@@ -88,8 +97,8 @@ function renderBuilds(d) {
           h("div", { class: "sub" }, "zasilacz min. " + b.min_psu_watts + " W")),
         b.recommended ? badge("wybrany", "acc") : null),
       h("div", {}, h("span", { class: "total" }, zl(b.cost)), " ",
-        b.complete ? h("span", { class: "diff " + (diff >= 0 ? "ok" : "bad") }, budgetText(diff)) : h("span", { class: "diff bad" }, "niekompletny, brak: " + b.missing.map((s) => SLOT_PL[s]).join(", "))),
-      h("div", { class: "bar" }, h("i", { class: b.cost > b.budget ? "over" : "", style: "width:" + pct + "%" })),
+        b.complete ? h("span", { class: "diff " + st.cls }, st.text) : h("span", { class: "diff bad" }, "niekompletny, brak: " + b.missing.map((s) => SLOT_PL[s]).join(", "))),
+      h("div", { class: "bar" }, h("i", { class: b.cost > b.budget ? "over" : b.cost > (d.recommendation.target || b.budget) ? "mid" : "", style: "width:" + pct + "%" }), h("span", { class: "mark", style: "left:" + targetPct + "%" })),
       b.basket ? h("div", { class: "basket muted" }, "Koszyk w jednym sklepie: ", h("b", {}, b.basket.shop), " " + zl(b.basket.total), " · suma części (dostawa przy każdej): " + zl(b.total)) : null,
       SECTIONS.map((sec) => h("div", { class: "section" }, h("div", { class: "sh" }, sec.name), h("table", {}, h("tbody", {}, rows(sec.slots, sec.core))))),
       b.errors.length ? h("ul", { class: "notes errors" }, b.errors.map((e) => h("li", {}, e))) : null,

@@ -3,7 +3,8 @@
 #   spec  - kategoria + wymagania; bot trzyma pulę ofert spełniających spec.
 # Ceny: nic tu nie zgadujemy. max_price: null = brak limitu/progu.
 
-budget_pln: 8500            # twardy limit całego zestawu
+budget_target_pln: 8000     # cel: zestaw najlepiej w tej cenie
+budget_pln: 8500            # twardy limit całego zestawu (maksimum)
 
 settings:
   allow_oem_tray: false        # true = dopuść wersje tray/OEM/bulk/MPK we wszystkich slotach
@@ -22,6 +23,10 @@ slots:
       - {id: rtx-5070,       name: "RTX 5070"}
       - {id: rtx-5060-ti-16, name: "RTX 5060 Ti", vram_gb: 16}
       - {id: rtx-5070-ti,    name: "RTX 5070 Ti"}
+      # Tańsze karty, żeby zestaw mógł się zmieścić w celu 8000 zł (limit 8500 zł):
+      - {id: rtx-4070-super, name: "RTX 4070 Super"}
+      - {id: rx-7800-xt,     name: "RX 7800 XT"}
+      - {id: rx-9060-xt-16,  name: "RX 9060 XT", vram_gb: 16}
 
   cpu:
     mode: model
@@ -133,6 +138,9 @@ psu_by_gpu:
   rtx-5070: 650
   rtx-5070-ti: 750
   rtx-5060-ti-16: 600
+  rtx-4070-super: 650      # NZXT, MSI (minimum dla GPU)
+  rx-7800-xt: 700          # AMD/Guru3D/NZXT
+  rx-9060-xt-16: 550       # Corsair podaje 540 W; i tak obowiązuje próg slotu 650 W
 
 builds:
   - {id: A, gpu: rx-9070,    cpu: r5-9600x}
@@ -141,9 +149,14 @@ builds:
   - {id: D, gpu: rx-9070-xt, cpu: r7-7800x3d}
   - {id: E, gpu: rtx-5070-ti, cpu: r7-7800x3d}
   - {id: F, gpu: rtx-5070-ti, cpu: r7-9800x3d}
+  # Warianty pod budżet (tańsze GPU, procesor nadal nie ogranicza karty):
+  - {id: G, gpu: rtx-4070-super, cpu: r5-9600x}
+  - {id: H, gpu: rx-7800-xt,     cpu: r5-9600x}
+  - {id: I, gpu: rtx-5060-ti-16, cpu: r5-9600x}
+  - {id: J, gpu: rx-9060-xt-16,  cpu: r5-9600x}
 
 # Priorytety zestawu: najpierw mocne GPU, potem CPU, który go nie ogranicza, reszta dopełnia.
 # Kolejność od najlepszego (to założenie, popraw je wg własnej oceny wydajności).
 priorities:
-  gpu: [rtx-5070-ti, rx-9070-xt, rx-9070, rtx-5070, rtx-5060-ti-16]
+  gpu: [rtx-5070-ti, rx-9070-xt, rx-9070, rtx-5070, rtx-4070-super, rx-7800-xt, rtx-5060-ti-16, rx-9060-xt-16]
   cpu: [r7-9800x3d, r7-7800x3d, r5-9600x, r5-7500f]

@@ -153,12 +153,13 @@ def summary_embeds(conn, wl: Watchlist, offers: list[Offer], builds: list[BuildR
         basket = f"{zl(r.basket.total)} ({r.basket.shop})" if r.basket else "-"
         lines.append(f"{r.id:<8}{zl(r.total):>12} {diff:>11}  {basket:>16}")
     desc = "```\n" + "\n".join(lines) + "\n```"
-    pick = rec["in_budget"] or rec["closest"]
-    if rec["in_budget"]:
-        desc += f"\n**Rekomendacja: wariant {rec['in_budget']}** (najmocniejsze GPU, które mieści się w budżecie)."
-    elif pick:
-        desc += f"\n**Nic nie mieści się w budżecie.** Najbliżej: wariant {pick}, brakuje {zl(rec['closest_over_by'])}."
-    desc += f"\nBudżet: **{zl(wl.budget_pln)}**. „+” = mieści się w budżecie, „-” = brakuje. Suma części liczy dostawę przy każdej części; koszyk w jednym sklepie liczy ją raz."
+    if rec["in_target"]:
+        desc += f"\n**Rekomendacja: wariant {rec['in_target']}** (najmocniejsze GPU w celu {zl(rec['target'])})."
+    elif rec["in_budget"]:
+        desc += f"\n**Rekomendacja: wariant {rec['in_budget']}** (powyżej celu {zl(rec['target'])}, ale w limicie {zl(wl.budget_pln)})."
+    elif rec["pick"]:
+        desc += f"\n**Nic nie mieści się w limicie {zl(wl.budget_pln)}.** Najbliżej: wariant {rec['pick']}, brakuje {zl(rec['closest_over_by'])}."
+    desc += f"\nCel: **{zl(rec['target'])}**, limit: **{zl(wl.budget_pln)}**. „+” = mieści się w limicie, „-” = brakuje. Suma części liczy dostawę przy każdej części; koszyk w jednym sklepie liczy ją raz."
     embeds = [{"title": "Podsumowanie dzienne: koszt zestawów", "description": desc[:3800], "color": 0x3498DB}]
     for r in builds:
         parts = []

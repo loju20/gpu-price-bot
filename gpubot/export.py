@@ -71,9 +71,9 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
     for r in sort_builds(results, wl):
         builds.append({
             "gpu_label": names[r.gpu], "cpu_label": names[r.cpu], "cost": cost(r),
-            "recommended": r.id == (rec["in_budget"] or rec["closest"]),
+            "recommended": r.id == rec["pick"],
             "id": r.id, "gpu": r.gpu, "cpu": r.cpu, "total": r.total, "complete": r.complete, "missing": r.missing,
-            "budget": r.budget_pln, "budget_diff": r.budget_diff, "within_budget": r.within_budget,
+            "budget": r.budget_pln, "budget_target": rec["target"], "budget_diff": r.budget_diff, "within_budget": r.within_budget,
             "min_psu_watts": r.min_psu_watts, "min_cooler_tdp": r.min_cooler_tdp, "errors": r.errors, "warnings": r.warnings,
             "basket": ({"shop": r.basket.shop, "total": r.basket.total, "shipping": r.basket.shipping,
                         "diff": r.basket_diff} if r.basket else None),

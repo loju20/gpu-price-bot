@@ -79,6 +79,7 @@ class Watchlist:
     priorities: dict[str, list[str]] = field(default_factory=dict)   # gpu/cpu: id modeli od najlepszego
     cpu_tdp_w: dict[str, int] = field(default_factory=dict)
     cooler_tdp_margin: float = 1.5
+    budget_target_pln: float = 0                # cel (<= budget_pln); 0 = jak budżet
 
     def model_ids(self, slot: str) -> set[str]:
         return {m.id for m in self.slots[slot].models} if slot in self.slots else set()
@@ -129,6 +130,9 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
     budget = data.get("budget_pln")
     if not _num(budget, False) or budget <= 0:
         err.append("budget_pln musi być liczbą większą od 0")
+    target = data.get("budget_target_pln", budget)
+    if not _num(target, False) or (budget and _num(budget, False) and not 0 < target <= budget):
+        err.append("budget_target_pln musi być liczbą > 0 i nie większą niż budget_pln (maksimum)")
     settings = dict(SETTINGS_DEFAULTS)
     raw_settings = data.get("settings") or {}
     for k, v in raw_settings.items():
@@ -264,7 +268,8 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
     if err:
         raise ConfigError([f"{source}: {e}" for e in err])
     return Watchlist(budget, settings, slots, {k: int(v) for k, v in psu.items()}, margin, builds, priorities,
-                     {k: int(v) for k, v in cpu_tdp.items()}, float(margin_t) if _num(margin_t, False) else 1.5)
+                     {k: int(v) for k, v in cpu_tdp.items()}, float(margin_t) if _num(margin_t, False) else 1.5,
+                     float(target) if _num(target, False) else float(budget))
 
 
 def _check_spec(slot: str, spec: dict, err: list[str]) -> None:

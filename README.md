@@ -1,20 +1,20 @@
 # gpu-price-bot
 
-Darmowy bot, który pilnuje cen **całego zestawu do komputera gamingowego 1440p** (AM5, DDR5, budżet maks. 8500 zł) w polskich sklepach.
+Darmowy bot, który pilnuje cen **całego zestawu do komputera gamingowego 1440p** (AM5, DDR5, cel 8000 zł, limit 8500 zł) w polskich sklepach.
 Zapisuje historię cen w SQLite, wysyła alerty na Discorda, liczy koszt gotowych wariantów zestawu i publikuje dashboard na GitHub Pages.
 Wszystko działa za darmo: Python, GitHub Actions i GitHub Pages w publicznym repo.
 
 ## Zasada zestawu
 
 Najpierw **mocne GPU**, potem **procesor, który go nie ogranicza**, a pozostałe części mają je dopełniać. Kolejność modeli od najlepszego jest w `watchlist.yml` (`priorities`, do Twojej edycji).
-Bot proponuje „rekomendowany” wariant: najmocniejsze GPU (potem CPU), które mieści się w budżecie; gdy nic się nie mieści, pokazuje najbliższy i ile brakuje.
+Bot proponuje „rekomendowany” wariant: najmocniejsze GPU (potem CPU) mieszczące się w **celu 8000 zł**; gdy nic się w nim nie mieści, wybiera najmocniejsze w **limicie 8500 zł**; gdy nie mieści się nic, pokazuje najbliższy i ile brakuje.
 RAM to zawsze **32 GB DDR5 (2×16 GB)**; realnie będzie CL36, ale jeśli jest niższe CL w cenie do +15% (`ram_cl_prefer_pct`), bot wybiera niższe CL.
 
 ## Co śledzi
 
 | Slot | Tryb | Wymagania (domyślnie, do zmiany w `watchlist.yml`) |
 |---|---|---|
-| GPU | model | RX 9070, RX 9070 XT, RTX 5070, RTX 5060 Ti 16GB, RTX 5070 Ti |
+| GPU | model | RTX 5070 Ti, RX 9070 XT, RX 9070, RTX 5070, RTX 4070 Super, RX 7800 XT, RTX 5060 Ti 16GB, RX 9060 XT 16GB (od najmocniejszej; tańsze karty, żeby zestaw mieścił się w budżecie) |
 | CPU | model | Ryzen 5 7500F (BOX), 5 9600X, 7 7800X3D, 7 9800X3D |
 | Płyta | spec | AM5, B650/B650E/B850/X870, DDR5, ATX lub mATX, limit ceny 900 zł |
 | RAM | spec | 32 GB jako 2×16 GB DDR5, 6000 MT/s, CL30–CL36; EXPO mile widziane (brak etykiety w tytule nie blokuje); niższe CL wygrywa do +15% ceny |
@@ -47,7 +47,7 @@ Bot oceni ofertę tym samym matcherem i uwzględni ją w rankingu i zestawach (z
 Per model lub slot: nowe historyczne minimum, spadek ≥ 5% względem mediany 7 dni, cena poniżej Twojego progu (`max_price` przy modelu, `alert_below` przy slocie).
 Codzienne podsumowanie (pierwszy przebieg po 7:00 czasu polskiego): tabela wariantów A–D (koszt, czy mieści się w budżecie, różnica w zł, koszyk w jednym sklepie), największe zmiany cen, liczba ofert do weryfikacji i problemy ze sklepami.
 
-**Warianty:** A–F (od RX 9070 + Ryzen 5 9600X do RTX 5070 Ti + Ryzen 7 9800X3D), na dashboardzie od najmocniejszego GPU.
+**Warianty:** A–J (od RTX 5070 Ti + Ryzen 7 9800X3D po RX 9060 XT + Ryzen 5 9600X), na dashboardzie od najmocniejszego GPU.
 
 **Dwa koszty zestawu:** „suma najtańszych części” (dostawa przy każdej części) oraz „koszyk w jednym sklepie” (najtańszy sklep mający wszystkie części, dostawa raz, progi darmowej dostawy z `free_shipping_from` w `shops.yml`).
 

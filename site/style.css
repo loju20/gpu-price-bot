@@ -44,9 +44,10 @@ main { padding-top:18px; padding-bottom:30px; }
 .card .sub { color:var(--muted); font-size:.85rem; }
 .total { font-size:1.7rem; font-weight:800; letter-spacing:-.02em; }
 .diff { font-weight:600; font-size:.9rem; }
-.diff.ok { color:var(--ok); } .diff.bad { color:var(--bad); }
+.diff.ok { color:var(--ok); } .diff.bad { color:var(--bad); } .diff.warn { color:var(--warn); }
 .bar { position:relative; height:9px; background:var(--card2); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
-.bar i { display:block; height:100%; background:var(--ok); } .bar i.over { background:var(--bad); }
+.bar i { display:block; height:100%; background:var(--ok); } .bar i.mid { background:var(--warn); } .bar i.over { background:var(--bad); }
+.bar .mark { position:absolute; top:0; bottom:0; width:2px; background:var(--text); opacity:.55; }
 .section { margin-top:6px; }
 .section .sh { font-size:.7rem; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); margin:8px 0 2px; }
 table { width:100%; border-collapse:collapse; font-size:.9rem; }

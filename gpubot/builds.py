@@ -54,16 +54,27 @@ def cost(r: "BuildResult") -> float:
     return min(r.total, r.basket.total) if r.basket else r.total
 
 
+def target_of(wl: Watchlist) -> float:
+    """Cel cenowy (nie większy niż limit)."""
+    return min(wl.budget_target_pln or wl.budget_pln, wl.budget_pln)
+
+
 def recommend(results: list["BuildResult"], wl: Watchlist) -> dict:
     """Rekomendacja w duchu 'dobre GPU > CPU niebędący wąskim gardłem > reszta dopełnia'.
 
-    in_budget: najlepszy (GPU, potem CPU, potem cena) zestaw kompletny, poprawny i mieszczący się w budżecie.
-    closest: najtańszy kompletny i poprawny zestaw (do pokazania, ile brakuje, gdy nic się nie mieści)."""
+    in_target: najlepszy (GPU, potem CPU, potem cena) zestaw kompletny i poprawny w celu cenowym (np. 8000 zł).
+    in_budget: to samo w limicie maksymalnym (np. 8500 zł).
+    pick: in_target, a gdy go nie ma, in_budget; gdy nic się nie mieści, najtańszy (closest) z kwotą przekroczenia limitu."""
     ok = [r for r in results if r.complete and not r.errors]
-    fits = [r for r in ok if cost(r) <= wl.budget_pln]
-    best_fit = min(fits, key=lambda r: (tier(wl, "gpu", r.gpu), tier(wl, "cpu", r.cpu), cost(r)), default=None)
+    key = lambda r: (tier(wl, "gpu", r.gpu), tier(wl, "cpu", r.cpu), cost(r))
+    target = target_of(wl)
+    in_target = min((r for r in ok if cost(r) <= target), key=key, default=None)
+    in_budget = min((r for r in ok if cost(r) <= wl.budget_pln), key=key, default=None)
     closest = min(ok, key=cost, default=None)
-    return {"in_budget": best_fit.id if best_fit else None, "closest": closest.id if closest else None,
+    pick = in_target or in_budget or closest
+    return {"in_target": in_target.id if in_target else None, "in_budget": in_budget.id if in_budget else None,
+            "closest": closest.id if closest else None, "pick": pick.id if pick else None,
+            "target": target, "budget": wl.budget_pln,
             "closest_over_by": round(cost(closest) - wl.budget_pln, 2) if closest and cost(closest) > wl.budget_pln else None}
 
 
