@@ -58,6 +58,7 @@ def cmd_run(argv: list[str]) -> int:
             db.save_build(conn, ts, b)
         db.save_coupons(conn, ts, coupons)
         print(f"Zapisano {n} ofert do {a.db}")
+        db.prune(conn, now)
         try:
             from . import export
 

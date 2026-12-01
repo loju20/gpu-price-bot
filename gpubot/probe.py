@@ -1,8 +1,8 @@
 """Sonda sklepów: czy listing kart graficznych da się czytać bez blokady.
 
 Dla każdego sklepu: robots.txt (czy wolno pobrać URL listingu), pobranie przez requests,
-a przy 403/429/503 lub pustym wyniku jednorazowa próba w zwykłej przeglądarce (Playwright).
-Nie omijamy zabezpieczeń: strona z wyzwaniem (Cloudflare/CAPTCHA) = status 'blocked'.
+z uczciwym User-Agentem. Nie omijamy zabezpieczeń (bez przeglądarki udającej człowieka, bez proxy):
+403/429/503 lub strona z wyzwaniem (Cloudflare/CAPTCHA) = status 'blocked'.
 """
 from __future__ import annotations
 
@@ -18,10 +18,7 @@ import requests
 
 from .robots import Robots
 
-UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0 Safari/537.36 gpu-price-bot/0.1"
-)
+UA = "gpu-price-bot/0.1 (hobby, non-commercial price monitor; contact: see project repo, URL pending)"
 HEADERS = {"User-Agent": UA, "Accept-Language": "pl-PL,pl;q=0.9", "Accept": "text/html,application/xhtml+xml"}
 CACHE = Path("data/cache/probe")
 
@@ -84,21 +81,6 @@ def _analyze(res: Result, html: str) -> None:
     res.gpu_mentions = len(re.findall(r"RTX\s?50\d0|RX\s?9[0-9]{3}", html, re.I))
 
 
-def _browser_fetch(url: str) -> tuple[int | None, str]:
-    from playwright.sync_api import sync_playwright
-
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(user_agent=UA, locale="pl-PL")
-        page = ctx.new_page()
-        resp = page.goto(url, wait_until="domcontentloaded", timeout=45000)
-        page.wait_for_timeout(3000)
-        html = page.content()
-        status = resp.status if resp else None
-        browser.close()
-    return status, html
-
-
 def probe_shop(shop: str, url: str, save: bool = True) -> Result:
     res = Result(shop, url)
     host = urlsplit(url)
@@ -124,19 +106,6 @@ def probe_shop(shop: str, url: str, save: bool = True) -> Result:
     except requests.RequestException as e:
         res.verdict, res.note = "error", f"{type(e).__name__}: {str(e)[:80]}"
     res.seconds = round(time.time() - t0, 1)
-
-    def usable(h: str, status: int | None) -> bool:
-        return status == 200 and not CHALLENGE.search(h[:6000]) and len(re.findall(r"RTX\s?50\d0|RX\s?9[0-9]{3}", h, re.I)) > 0
-
-    if not usable(html, res.status) and res.verdict != "error":
-        time.sleep(2)
-        try:
-            t0 = time.time()
-            res.status, html = _browser_fetch(url)
-            res.method = "browser"
-            res.seconds = round(time.time() - t0, 1)
-        except Exception as e:  # noqa: BLE001 - sonda ma raportować, nie przerywać
-            res.note = f"browser: {type(e).__name__}: {str(e)[:80]}"
 
     _analyze(res, html)
     if save and html:

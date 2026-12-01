@@ -119,3 +119,11 @@ def test_roundtrip_params_and_flags():
     db.save_offers(conn, [o])
     back = db.current_offers(conn, NOW)[0]
     assert back.params == {"cl": 30} and back.price_best == 480 and back.code_source == "shop"
+
+
+def test_prune_removes_old_rows_only():
+    conn = db.connect(":memory:")
+    db.save_offers(conn, [mk("x", "ram", 500, url="https://x/old", ts="2026-05-01T00:00:00Z"), mk("x", "ram", 500, url="https://x/new", ts="2026-11-30T00:00:00Z")])
+    db.record_run(conn, "2026-05-01T00:00:00Z", "x", "ram", "ok")
+    assert db.prune(conn, NOW, days=180) == 2
+    assert [r["url"] for r in conn.execute("SELECT url FROM offers")] == ["https://x/new"]

@@ -1,0 +1,85 @@
+name: Przebieg bota (ceny co ~4 h)
+
+on:
+  schedule:
+    - cron: "15 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Tryb próbny (bez zapisu do bazy i bez alertów)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write     # zapis bazy na gałąź "data"
+  pages: write        # wdrożenie dashboardu
+  id-token: write
+
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+
+      - name: Pobierz bazę z gałęzi data (jeśli istnieje)
+        run: |
+          mkdir -p data
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --depth=1 origin data
+            git show FETCH_HEAD:prices.db > data/prices.db || true
+          fi
+          ls -la data || true
+
+      - name: Przebieg (scraping, alerty, eksport dashboardu)
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          if [ -n "$DISCORD_WEBHOOK_URL" ]; then echo "::add-mask::$DISCORD_WEBHOOK_URL"; fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python -m gpubot run --dry-run
+          else
+            python -m gpubot run
+            python -m gpubot export
+          fi
+
+      - name: Zapisz bazę na gałąź data (jeden nadpisywany commit)
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          set -e
+          [ -f data/prices.db ] || { echo "Brak bazy do zapisania"; exit 0; }
+          git config user.name "gpu-price-bot"
+          git config user.email "gpu-price-bot@users.noreply.github.com"
+          rm -rf /tmp/databranch && mkdir /tmp/databranch
+          cp data/prices.db /tmp/databranch/prices.db
+          cd /tmp/databranch
+          git init -q -b data
+          git add prices.db
+          git commit -q -m "Baza cen $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+
+      - name: Dashboard (GitHub Pages)
+        if: ${{ inputs.dry_run != true }}
+        uses: actions/configure-pages@v5
+      - if: ${{ inputs.dry_run != true }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        if: ${{ inputs.dry_run != true }}
+        uses: actions/deploy-pages@v4

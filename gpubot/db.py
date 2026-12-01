@@ -262,3 +262,13 @@ def get_meta(conn, key: str) -> str | None:
 def set_meta(conn, key: str, value: str) -> None:
     conn.execute("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
     conn.commit()
+
+
+def prune(conn, now: datetime, days: int = 180) -> int:
+    """Usuwa wpisy starsze niż `days` dni (oferty, przebiegi, kody, alerty, zestawy), żeby baza nie puchła."""
+    cutoff = iso(now - timedelta(days=days))
+    n = 0
+    for table in ("offers", "runs", "coupons", "alerts_sent", "builds"):
+        n += conn.execute(f"DELETE FROM {table} WHERE ts < ?", (cutoff,)).rowcount
+    conn.commit()
+    return n
