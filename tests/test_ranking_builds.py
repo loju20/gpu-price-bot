@@ -67,7 +67,7 @@ def test_build_total_budget_diff_and_complete():
     a = res["A"]
     assert a.complete and not a.errors
     assert a.total == 2400 + 850 + 600 + 500 + 350 + 450 + 150 + 300       # 5600 - wszystko z najtańszego sklepu
-    assert a.budget_diff == 8000 - 5600 and a.within_budget is True
+    assert a.budget_diff == WL.budget_pln - 5600 and a.within_budget is True
 
 
 def test_build_picks_cheapest_per_slot_across_shops():
@@ -84,9 +84,9 @@ def test_build_incomplete_when_slot_missing_and_no_budget_verdict():
 
 
 def test_build_over_budget_negative_diff():
-    offers = [o for o in catalog("x", mult=1.4) if o.slot != "gpu"] + [mk("x", "gpu", 3700, "rx-9070")]
+    offers = [o for o in catalog("x", mult=1.4) if o.slot != "gpu"] + [mk("x", "gpu", 4200, "rx-9070")]
     a = evaluate_all(offers, WL)[0]
-    assert a.total == 8180
+    assert a.total == 8680
     assert a.within_budget is False and a.budget_diff < 0
 
 
@@ -138,7 +138,7 @@ def test_basket_single_shop_ships_once_and_picks_cheapest_shop():
     assert a.basket.shop == "x"
     assert a.basket.items_total == 5600 and a.basket.shipping == 15 and a.basket.total == 5615
     assert a.total == 5600 + 8 * 15                                  # suma per część liczy dostawę 8 razy
-    assert a.basket_diff == 8000 - 5615
+    assert a.basket_diff == WL.budget_pln - 5615
 
 
 def test_basket_free_shipping_threshold_and_pickup():
@@ -208,3 +208,27 @@ def test_min_price_floor_skips_suspiciously_cheap_offers(monkeypatch):
     ok = mk("x", "case", 260, params={}, url="https://x/c/ok")
     assert best([cheap, ok], WL, "case").price_effective == 260
     assert best([cheap], WL, "case") is None
+
+
+# --- chłodzenie dobrane do procesora w wariancie -------------------------------------------------------------------
+def test_cooler_min_tdp_depends_on_cpu():
+    from gpubot.builds import cooler_min_tdp
+    assert cooler_min_tdp(WL, "r5-9600x") == 150            # 65 W x 1,5 = 98 W, więc obowiązuje próg slotu 150 W
+    assert cooler_min_tdp(WL, "r7-7800x3d") == 180          # 120 W x 1,5
+    assert cooler_min_tdp(WL, "r7-9800x3d") == 180
+
+
+def test_weak_cooler_rejected_for_x3d_but_fine_for_9600x():
+    def cooler(price, tdp):
+        return mk("x", "cooler", price, params={"am5": True, "tdp_w": tdp}, url=f"https://x/cool/{price}")
+    base = [o for o in catalog("x") if o.slot != "cooler"] + [mk("x", "cpu", 1300, "r7-7800x3d")]
+    offers = base + [cooler(120, 160), cooler(260, 220)]
+    res = {r.id: r for r in evaluate_all(offers + [mk("x", "gpu", 2900, "rx-9070-xt")], WL)}
+    assert res["A"].parts["cooler"].price_effective == 120       # 9600X: wystarcza 160 W (>= 150 W)
+    assert res["D"].parts["cooler"].price_effective == 260       # 7800X3D: wymaga >= 180 W, tańszy 160 W odpada
+    assert res["D"].min_cooler_tdp == 180 and not res["D"].errors
+
+
+def test_cooler_without_known_tdp_never_enters_ranking():
+    c = mk("x", "cooler", 99, params={"am5": True}, url="https://x/cool/unknown")
+    assert best([c], WL, "cooler", min_tdp=150) is None

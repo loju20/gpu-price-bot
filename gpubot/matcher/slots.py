@@ -73,13 +73,21 @@ def _ram(t: str, spec: dict) -> MatchResult:
         v.append(f"{p['speed_mts']} MT/s")
     if "cl" in p and not spec["cl_min"] <= p["cl"] <= spec["cl_max"]:
         v.append(f"CL{p['cl']}")
-    if spec.get("expo") and p["xmp"] and not p["expo"]:
-        v.append("tylko XMP (bez EXPO)")
+    mode = spec.get("expo")
+    if mode in (True, "required"):
+        if p["xmp"] and not p["expo"]:
+            v.append("tylko XMP (bez EXPO)")
+    if "type" not in p and p.get("speed_mts", 0) >= 4800:
+        p["type"], p["type_inferred"] = "DDR5", True       # DDR4 nie występuje w tych prędkościach
     for key, label in (("type", "standard"), ("total_gb", "pojemność"), ("modules", "liczba modułów"), ("speed_mts", "MT/s"), ("cl", "CL")):
         if key not in p:
             miss.append(label)
-    if spec.get("expo") and not p["expo"] and not p["xmp"]:
-        miss.append("EXPO")
+    if mode in (True, "required"):
+        if not p["expo"] and not p["xmp"]:
+            miss.append("EXPO")
+    elif mode == "preferred" and not p["expo"]:
+        # EXPO jest mile widziane, ale jego brak w tytule nie blokuje oferty (sklepy rzadko go podają); XMP działa na AM5
+        p["unverified"] = ["profil EXPO niepotwierdzony" + (" (XMP)" if p["xmp"] else "")]
     return _finish("ram", p, v, miss)
 
 
@@ -113,7 +121,21 @@ def _ssd(t: str, spec: dict) -> MatchResult:
     return _finish("ssd", p, v, miss)
 
 
-def _psu(t: str, spec: dict) -> MatchResult:
+def _brand_check(title_n: str, spec: dict, p: dict, v: list[str], miss: list[str]) -> None:
+    """Marka z listy zaufanych (po tytule, nie po szumie ze strony). brand_mode: review (domyślnie) albo reject."""
+    brands = spec.get("trusted_brands") or []
+    if not brands:
+        return
+    found = next((b for b in brands if _brand_regex(b).search(title_n)), None)
+    if found:
+        p["brand"] = found
+    elif spec.get("brand_mode", "review") == "reject":
+        v.append("marka spoza listy zaufanych")
+    else:
+        miss.append("marka spoza listy zaufanych")
+
+
+def _psu(t: str, spec: dict, title_n: str = "") -> MatchResult:
     p = parse_psu(t)
     v: list[str] = []
     miss: list[str] = []
@@ -132,13 +154,7 @@ def _psu(t: str, spec: dict) -> MatchResult:
     for key, label in (("watts", "moc"), ("atx", "ATX 3.1"), ("efficiency", "80 PLUS"), ("modular", "modularność")):
         if key not in p:
             miss.append(label)
-    brands = spec.get("trusted_brands") or []
-    if brands:
-        found = next((b for b in brands if _brand_regex(b).search(t)), None)
-        if found:
-            p["brand"] = found
-        else:
-            miss.append("marka spoza listy zaufanych")
+    _brand_check(title_n or t, spec, p, v, miss)
     return _finish("psu", p, v, miss)
 
 
@@ -187,6 +203,7 @@ def _cooler(t: str, spec: dict, title_n: str = "") -> MatchResult:
         v.append(f"wentylator {p['fan_mm']} mm")
     if "tdp_w" in p and p["tdp_w"] < spec["min_tdp_w"]:
         v.append(f"TDP {p['tdp_w']} W")
+    _brand_check(title_n or t, spec, p, v, miss)
     if not p["am5"] and not p["socket_other_only"]:
         miss.append("AM5")
     if "tdp_w" not in p:
@@ -212,6 +229,7 @@ def _case(t: str, spec: dict, title_n: str = "") -> MatchResult:
         v.append(f"{p['fans']} wentylator(y) w zestawie")
     if "gpu_len_mm" in p and p["gpu_len_mm"] < spec["min_gpu_length_mm"]:
         v.append(f"max długość GPU {p['gpu_len_mm']} mm")
+    _brand_check(title_n or t, spec, p, v, miss)
     if p["atx"]:
         p["atx_source"] = "podany"
     elif p.get("tower") == "mid":
@@ -249,4 +267,6 @@ def evaluate(slot: str, title: str, wl: Watchlist, extra: str = "") -> MatchResu
         return _cooler(full, wl.slots[slot].spec, title_n)
     if slot == "case":
         return _case(full, wl.slots[slot].spec, title_n)
+    if slot == "psu":
+        return _psu(full, wl.slots[slot].spec, title_n)
     return _SPEC_EVAL[slot](full, wl.slots[slot].spec)

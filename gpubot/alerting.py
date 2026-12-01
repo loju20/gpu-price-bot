@@ -144,7 +144,7 @@ def summary_embeds(conn, wl: Watchlist, offers: list[Offer], builds: list[BuildR
                    problems: list[str] | None = None) -> list[dict]:
     rec = recommend(builds, wl)
     builds = sort_builds(builds, wl)
-    lines = [f"{'Wariant':<8}{'Suma części':>12} {'Do 8000':>11}  {'Koszyk 1 sklep':>16}"]
+    lines = [f"{'Wariant':<8}{'Suma części':>12} {'Do ' + str(int(wl.budget_pln)):>11}  {'Koszyk 1 sklep':>16}"]
     for r in builds:
         if r.budget_diff is None:
             diff = "niekompletny"

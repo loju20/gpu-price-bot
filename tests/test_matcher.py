@@ -133,7 +133,6 @@ def test_ram_cl_rejected(cl):
     "Kingston FURY 64GB (4x16GB) DDR5 6000MT/s CL30 EXPO",
     "Kingston FURY Impact 32GB (2x16GB) DDR5 5600MT/s CL30 SO-DIMM",
     "Kingston FURY 32GB (2x16GB) DDR5 6400MT/s CL32 EXPO",
-    "Kingston FURY 32GB (2x16GB) DDR5 6000MT/s CL30 XMP",
 ])
 def test_ram_wrong_variants_rejected(title):
     assert ev("ram", title).status == REJECTED
@@ -254,7 +253,7 @@ def test_cooler_missing_am5_or_tdp_is_review():
 
 # --- Obudowa ---------------------------------------------------------------------------
 def test_case_ok_and_reject():
-    t = "Obudowa Montech Air 903 Max Mid Tower ATX mesh 4x wentylator, GPU do 400 mm"
+    t = "Obudowa Fractal Design Air 903 Max Mid Tower ATX mesh 4x wentylator, GPU do 400 mm"
     assert ev("case", t).status == OK
     assert ev("case", "Obudowa Fractal Design Pop Air Mid Tower ATX mesh 3 wentylatory GPU 405 mm").status == OK
     assert ev("case", "Obudowa Mini Tower mATX mesh 2x wentylator GPU 330 mm").status == REJECTED
@@ -272,9 +271,9 @@ def test_case_no_data_goes_to_review():
 
 def test_case_without_mesh_and_fan_data_is_ok_with_warning():
     spec = "Typ obudowy|Midi Tower|Standard płyty|ATX|Maksymalna długość karty graficznej|380 mm"
-    r = ev("case", "Obudowa Test Case", spec)
+    r = ev("case", "Obudowa Endorfy Test Case", spec)
     assert r.status == OK and r.params["unverified"] == ["przód mesh/airflow", "liczba wentylatorów"]
-    assert ev("case", "Obudowa Test Case 1x wentylator", spec).status == REJECTED      # wprost sprzeczne z wymaganiem
+    assert ev("case", "Obudowa Endorfy Test Case 1x wentylator", spec).status == REJECTED      # wprost sprzeczne z wymaganiem
 
 
 # --- parametry ze stron produktów (tekst po nagłówku "Specyfikacja") --------------------------------------------
@@ -288,7 +287,7 @@ def test_case_from_real_spec_text_middle_tower_with_itx_support():
 
 def test_cooler_type_decided_by_title_not_by_page_noise():
     noise = "Inni oglądali|Chłodzenie wodne Arctic Liquid Freezer III 360|TDP 300 W AM5"
-    r = ev("cooler", "MSI MAG CoreFrozr AA13 120mm", noise)
+    r = ev("cooler", "Endorfy Spartan 5 120mm", noise)
     assert r.status == OK and r.params["tdp_w"] == 300
     assert ev("cooler", "Chłodzenie wodne Arctic Liquid Freezer III 360 AM5", "TDP 300 W").status == REJECTED
 
@@ -299,7 +298,7 @@ def test_cooler_tdp_with_words_between():
 
 # --- obudowa: wymagany ATX, reszta jako ostrzeżenia ------------------------------------------------------------
 def test_case_midi_tower_implies_atx_and_missing_details_are_warnings():
-    r = ev("case", "MODECOM Volcano AQ500 ARGB Midi MC-A-AQ500-4FA-B")
+    r = ev("case", "Endorfy Volcano AQ500 ARGB Midi MC-A-AQ500-4FA-B")
     assert r.status == OK and r.params["atx_source"] == "mid tower"
     assert {"liczba wentylatorów", "max długość GPU"} <= set(r.params["unverified"])
     assert ev("case", "Obudowa MSI MAG FORGE 320R AIRFLOW").status == REVIEW            # ani ATX, ani klasa wieży
@@ -323,11 +322,54 @@ def test_case_page_noise_does_not_make_it_not_a_case():
 
 
 def test_case_too_few_fans_or_short_gpu_still_rejected():
-    assert ev("case", "Obudowa ATX Midi Tower 1 wentylator").status == REJECTED
-    assert ev("case", "Obudowa ATX Midi Tower", "Maksymalna długość karty graficznej 300 mm").status == REJECTED
+    assert ev("case", "Obudowa Endorfy ATX Midi Tower 1 wentylator").status == REJECTED
+    assert ev("case", "Obudowa Endorfy ATX Midi Tower", "Maksymalna długość karty graficznej 300 mm").status == REJECTED
 
 
 def test_cooler_tdp_only_from_explicit_tdp_and_brackets_rejected():
-    r = ev("cooler", "Rampage CoolBlade RM-C04 LED 120mm AM5", "Polecane: zasilacz 750 W")
+    r = ev("cooler", "Endorfy Spartan 5 120mm AM5", "Polecane: zasilacz 750 W")
     assert r.status == REVIEW and r.missing == ["TDP"]                  # losowe waty ze strony nie są TDP
     assert ev("cooler", "Thermalright AM5 Secure Frame V2", "TDP 250 W").status == REJECTED   # ramka montażowa, nie chłodzenie
+
+
+# --- RAM: EXPO preferowane, nie wymagane --------------------------------------------------------------------
+def test_ram_without_expo_label_is_ok_with_warning_and_ddr5_inferred():
+    r = ev("ram", "Patriot 32GB (2x16GB) 6000 CL36 Viper Venom")
+    assert r.status == OK and r.params["type"] == "DDR5" and r.params["type_inferred"]
+    assert r.params["unverified"] == ["profil EXPO niepotwierdzony"]
+    x = ev("ram", "G.SKILL 32GB (2x16GB) 6000 CL36 Aegis 5 XMP")
+    assert x.status == OK and "(XMP)" in x.params["unverified"][0]
+    assert "unverified" not in ev("ram", "G.SKILL 32GB (2x16GB) 6000MHz CL36 Flare X5 AMD EXPO").params
+
+
+def test_ram_still_requires_32gb_in_two_16gb_modules():
+    assert ev("ram", "Corsair 32GB (1x32GB) 6000 CL36").status == REJECTED
+    assert ev("ram", "Kingston 32GB 6000 CL36").status == REVIEW                        # brak liczby modułów
+    assert ev("ram", "Kingston 32GB (4x8GB) 6000 CL36").status == REJECTED
+    assert ev("ram", "Patriot 32GB (2x16GB) 6000 CL40 Viper").status == REJECTED
+
+
+def test_ram_expo_required_mode(monkeypatch):
+    monkeypatch.setitem(WL.slots["ram"].spec, "expo", "required")
+    assert ev("ram", "G.SKILL 32GB (2x16GB) 6000 CL36 Aegis 5 XMP").status == REJECTED
+    r = ev("ram", "Patriot 32GB (2x16GB) 6000 CL36 Viper Venom")
+    assert r.status == REVIEW and "EXPO" in r.missing
+
+
+# --- tylko znane marki obudów i chłodzeń ---------------------------------------------------------------------------
+def test_case_and_cooler_only_from_trusted_brands():
+    assert ev("case", "Obudowa Endorfy Ventum 200 Midi Tower ATX").status == OK
+    assert ev("case", "Obudowa be quiet! Pure Base 500DX Midi Tower ATX").status == OK
+    assert ev("case", "Obudowa Krux Astro ARGB Midi Tower ATX").status == OK
+    r = ev("case", "Obudowa Rampage Nobody Midi Tower ATX")
+    assert r.status == REJECTED and "marka spoza listy" in r.reason
+    assert ev("cooler", "Thermalright Peerless Assassin 120 SE AM5 TDP 260W").status == OK
+    assert ev("cooler", "Chłodzenie CPU Endorfy Fera 5 AM5 TDP 150W").status == OK
+    r = ev("cooler", "Chłodzenie CPU Rampage CoolBlade AM5 TDP 250W")
+    assert r.status == REJECTED and "marka spoza listy" in r.reason
+
+
+def test_brand_is_judged_by_title_not_page_noise():
+    noise = "Inni oglądali: Endorfy Ventum, be quiet! Pure Base"
+    assert ev("case", "Obudowa Rampage Nobody Midi Tower ATX", noise).status == REJECTED
+    assert ev("psu", "Zasilacz Silentium PC Supremo 750W 80 PLUS Gold ATX 3.1 modularny", "Corsair Seasonic").status == REVIEW

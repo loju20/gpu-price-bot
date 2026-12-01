@@ -3,7 +3,7 @@
 #   spec  - kategoria + wymagania; bot trzyma pulę ofert spełniających spec.
 # Ceny: nic tu nie zgadujemy. max_price: null = brak limitu/progu.
 
-budget_pln: 8000
+budget_pln: 8500            # twardy limit całego zestawu
 
 settings:
   allow_oem_tray: false        # true = dopuść wersje tray/OEM/bulk/MPK we wszystkich slotach
@@ -49,7 +49,7 @@ slots:
       speeds_mts: [6000]
       cl_min: 30
       cl_max: 36
-      expo: true
+      expo: preferred             # required = tylko z EXPO w tytule; preferred = EXPO mile widziane, brak etykiety nie blokuje oferty
 
   ssd:
     mode: spec
@@ -95,7 +95,10 @@ slots:
       type: air_tower
       socket: AM5
       fan_mm: [120, 140]
-      min_tdp_w: 150
+      min_tdp_w: 150              # dolna granica; w wariancie wiąże wyższa wartość z cpu_tdp_w x cooler_tdp_margin
+      # Tylko znane, popularne marki (kolejność = popularność w zebranych ofertach). Inne marki są odrzucane.
+      trusted_brands: [Thermalright, Endorfy, SilentiumPC, be quiet!, Noctua, DeepCool, Arctic, Cooler Master, ID-Cooling, Scythe, Krux, Corsair]
+      brand_mode: reject
 
   case:
     mode: spec
@@ -107,11 +110,23 @@ slots:
       mesh_front: true
       min_fans: 2
       min_gpu_length_mm: 340
+      # Tylko znane, popularne marki obudów. Inne marki są odrzucane.
+      trusted_brands: [Endorfy, SilentiumPC, be quiet!, Krux, Lian Li, Cougar, Fractal Design, Phanteks, NZXT, DeepCool, Corsair, MSI]
+      brand_mode: reject
 
 # Minimalna moc zasilacza (W) dla GPU. Źródła: AMD/NVIDIA i poradniki producentów
 # (RX 9070: 650, RX 9070 XT: 750, RTX 5070: 650, RTX 5070 Ti: 750);
 # RTX 5060 Ti 16GB: 600 wg NZXT/MSI (NVIDIA nie podaje oficjalnie). Margines dodajesz niżej.
 psu_margin_w: 0
+
+# Chłodzenie dobrane do procesora w wariancie: minimalne TDP chłodzenia = max(min_tdp_w slotu, TDP CPU x margines).
+# TDP nominalne wg AMD (do weryfikacji); X3D grzeją się mocniej, więc bierzemy zapas.
+cooler_tdp_margin: 1.5
+cpu_tdp_w:
+  r5-7500f: 65
+  r5-9600x: 65
+  r7-7800x3d: 120
+  r7-9800x3d: 120
 psu_by_gpu:
   rx-9070: 650
   rx-9070-xt: 750

@@ -1,6 +1,6 @@
 # gpu-price-bot
 
-Darmowy bot, który pilnuje cen **całego zestawu do komputera gamingowego 1440p** (AM5, DDR5, budżet ok. 8000 zł) w polskich sklepach.
+Darmowy bot, który pilnuje cen **całego zestawu do komputera gamingowego 1440p** (AM5, DDR5, budżet maks. 8500 zł) w polskich sklepach.
 Zapisuje historię cen w SQLite, wysyła alerty na Discorda, liczy koszt gotowych wariantów zestawu i publikuje dashboard na GitHub Pages.
 Wszystko działa za darmo: Python, GitHub Actions i GitHub Pages w publicznym repo.
 
@@ -17,17 +17,22 @@ RAM to zawsze **32 GB DDR5 (2×16 GB)**; realnie będzie CL36, ale jeśli jest n
 | GPU | model | RX 9070, RX 9070 XT, RTX 5070, RTX 5060 Ti 16GB, RTX 5070 Ti |
 | CPU | model | Ryzen 5 7500F (BOX), 5 9600X, 7 7800X3D, 7 9800X3D |
 | Płyta | spec | AM5, B650/B650E/B850/X870, DDR5, ATX lub mATX, limit ceny 900 zł |
-| RAM | spec | DDR5, 2×16 GB, 6000 MT/s, CL30–CL36, EXPO (przy zbliżonej cenie ≤5% wygrywa niższe CL) |
+| RAM | spec | 32 GB jako 2×16 GB DDR5, 6000 MT/s, CL30–CL36; EXPO mile widziane (brak etykiety w tytule nie blokuje); niższe CL wygrywa do +15% ceny |
 | SSD | spec | 1 TB, M.2 NVMe PCIe Gen4, odczyt ≥ 5000 MB/s, bez QLC bez cache |
 | Zasilacz | spec | ATX 3.1, 80 PLUS Gold+, modularny, moc dobrana do GPU, zaufane marki; jeśli 750 W kosztuje do 10% więcej, wybieramy 750 W |
-| Chłodzenie | spec | wieżowe powietrzne 120/140 mm, AM5, TDP ≥ 150 W |
-| Obudowa | spec | ATX mid tower, karta ≥ 340 mm (mesh z przodu i min. 2 wentylatory: odrzucamy tylko przy wprost sprzecznych danych, brak danych = ostrzeżenie) |
+| Chłodzenie | spec | wieżowe powietrzne 120/140 mm, AM5, tylko znane marki (Thermalright, Endorfy, be quiet!, Noctua, DeepCool, Arctic...); TDP ≥ 150 W i ≥ 1,5× TDP procesora z wariantu (np. 180 W dla X3D) |
+| Obudowa | spec | standard ATX (mid tower), tylko znane marki (Endorfy, be quiet!, Krux, Lian Li, Cougar, Fractal Design...); karta ≥ 340 mm, mesh i min. 2 wentylatory (brak danych = ostrzeżenie, sprzeczne dane = odrzucenie) |
 
 Tryb **model** = dokładna nazwa (RX 9070 ≠ RX 9070 XT, RTX 5060 Ti 16GB ≠ 8GB). Tryb **spec** = bot wybiera najtańszą ofertę spełniającą wymagania.
 Oferty, którym brakuje danych (np. brak CL w tytule), trafiają do zakładki **Do weryfikacji** zamiast do rankingu.
 
 **Sklepy:** x-kom, al.to, Morele, Komputronik, Proshop, Sferis, Media Markt, Neonet.
 **Pominięte:** Media Expert i RTV Euro AGD (zwracają 403 także przy uczciwym User-Agencie; nie obchodzimy blokad), Optimus (brak adresu kategorii; możesz dodać w `shops.yml` + profil parsera).
+
+## Ręczne oferty (sklepy blokujące boty)
+
+RTV Euro AGD i Media Expert blokują boty, więc bot ich nie pobiera. Jeśli sam znajdziesz tam dobrą cenę, wpisz ją do `manual_offers.yml` (sklep, część, nazwa, link, cena, data sprawdzenia).
+Bot oceni ofertę tym samym matcherem i uwzględni ją w rankingu i zestawach (z plakietką „ręcznie”). Oferta starsza niż 7 dni jest pomijana, więc trzeba ją odświeżyć.
 
 ## Jak liczone są ceny
 

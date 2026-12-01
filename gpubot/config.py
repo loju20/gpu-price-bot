@@ -17,9 +17,9 @@ SPEC_KEYS: dict[str, set[str]] = {
     "mb": {"socket", "chipsets", "form_factors"},
     "ram": {"type", "total_gb", "modules", "speeds_mts", "cl_min", "cl_max", "expo"},
     "ssd": {"capacity_tb", "pcie_gen", "min_read_mbs", "reject_qlc_without_dram"},
-    "psu": {"atx", "min_efficiency", "modular", "min_watts", "prefer_watts", "prefer_within_pct", "trusted_brands"},
-    "cooler": {"type", "socket", "fan_mm", "min_tdp_w"},
-    "case": {"form", "tower", "mesh_front", "min_fans", "min_gpu_length_mm"},
+    "psu": {"atx", "min_efficiency", "modular", "min_watts", "prefer_watts", "prefer_within_pct", "trusted_brands", "brand_mode"},
+    "cooler": {"type", "socket", "fan_mm", "min_tdp_w", "trusted_brands", "brand_mode"},
+    "case": {"form", "tower", "mesh_front", "min_fans", "min_gpu_length_mm", "trusted_brands", "brand_mode"},
 }
 KNOWN_CHIPSETS = {"A620", "B650", "B650E", "B840", "B850", "X670", "X670E", "X870", "X870E"}
 KNOWN_FORMS = {"ATX", "mATX", "ITX", "EATX"}
@@ -77,6 +77,8 @@ class Watchlist:
     psu_margin_w: int
     builds: list[Build]
     priorities: dict[str, list[str]] = field(default_factory=dict)   # gpu/cpu: id modeli od najlepszego
+    cpu_tdp_w: dict[str, int] = field(default_factory=dict)
+    cooler_tdp_margin: float = 1.5
 
     def model_ids(self, slot: str) -> set[str]:
         return {m.id for m in self.slots[slot].models} if slot in self.slots else set()
@@ -233,6 +235,17 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
             err.append(f"{where}: nieznany model CPU '{b['cpu']}' (znane: {', '.join(sorted(cpu_ids))})")
         builds.append(Build(bid, b["gpu"], b["cpu"]))
 
+    cpu_tdp = data.get("cpu_tdp_w") or {}
+    for cid, tdp in cpu_tdp.items():
+        if not isinstance(tdp, int) or not 15 <= tdp <= 400:
+            err.append(f"cpu_tdp_w.{cid}: TDP procesora musi być liczbą całkowitą 15-400 W (jest: {tdp!r})")
+    margin_t = data.get("cooler_tdp_margin", 1.5)
+    if not _num(margin_t, False) or not 1.0 <= margin_t <= 3.0:
+        err.append("cooler_tdp_margin musi być liczbą 1.0-3.0")
+    for b in builds:
+        if b.cpu not in cpu_tdp:
+            err.append(f"builds: CPU '{b.cpu}' nie ma wpisu w cpu_tdp_w (potrzebny do doboru chłodzenia)")
+
     priorities: dict[str, list[str]] = {}
     for slot, ids in ((s, (data.get("priorities") or {}).get(s)) for s in MODEL_SLOTS):
         if ids is None:
@@ -250,11 +263,18 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
 
     if err:
         raise ConfigError([f"{source}: {e}" for e in err])
-    return Watchlist(budget, settings, slots, {k: int(v) for k, v in psu.items()}, margin, builds, priorities)
+    return Watchlist(budget, settings, slots, {k: int(v) for k, v in psu.items()}, margin, builds, priorities,
+                     {k: int(v) for k, v in cpu_tdp.items()}, float(margin_t) if _num(margin_t, False) else 1.5)
 
 
 def _check_spec(slot: str, spec: dict, err: list[str]) -> None:
     w = f"slots.{slot}.spec"
+    if slot in ("psu", "cooler", "case"):
+        tb = spec.get("trusted_brands", [])
+        if not isinstance(tb, list) or not all(isinstance(b, str) and b.strip() for b in tb):
+            err.append(f"{w}.trusted_brands: lista niepustych nazw marek (może być pusta)")
+        if spec.get("brand_mode", "review") not in ("review", "reject"):
+            err.append(f"{w}.brand_mode: dozwolone review (do weryfikacji) albo reject (odrzuć)")
     if slot == "mb":
         if spec.get("socket", "AM5") != "AM5":
             err.append(f"{w}.socket: obsługiwany tylko AM5")
@@ -275,8 +295,8 @@ def _check_spec(slot: str, spec: dict, err: list[str]) -> None:
         sp = spec.get("speeds_mts")
         if not isinstance(sp, list) or not sp or not all(isinstance(x, int) and 2000 <= x <= 12000 for x in sp):
             err.append(f"{w}.speeds_mts: oczekiwano listy liczb MT/s (2000-12000)")
-        if not isinstance(spec.get("expo"), bool):
-            err.append(f"{w}.expo: oczekiwano true/false")
+        if spec.get("expo") not in (True, False, "required", "preferred"):
+            err.append(f"{w}.expo: dozwolone required (true), preferred albo false")
     elif slot == "ssd":
         if not isinstance(spec.get("capacity_tb"), int) or spec["capacity_tb"] <= 0:
             err.append(f"{w}.capacity_tb: oczekiwano dodatniej liczby całkowitej (TB)")

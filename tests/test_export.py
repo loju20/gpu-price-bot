@@ -28,7 +28,7 @@ def test_export_structure_and_values(tmp_path):
     d = json.loads(p.read_text(encoding="utf-8"))
     assert {"builds", "slots", "review", "status", "disabled_shops", "coupons", "budget"} <= set(d)
     a = next(b for b in d["builds"] if b["id"] == "A")
-    assert a["complete"] and a["total"] == 5720 and a["budget_diff"] == 2280 and a["basket"]["shop"] == "y"
+    assert a["complete"] and a["total"] == 5720 and a["budget_diff"] == WL.budget_pln - 5720 and a["basket"]["shop"] == "y"
     assert [s["slot"] for s in d["slots"]] == ["gpu", "cpu", "mb", "ram", "psu", "cooler", "ssd", "case"]
     ram = next(s for s in d["slots"] if s["slot"] == "ram")["groups"][0]
     assert ram["offers"][0]["price_effective"] == 500 and ram["offers"][0]["cl"] == 30

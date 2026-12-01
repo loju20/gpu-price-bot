@@ -20,6 +20,7 @@ def offer_json(o) -> dict:
         "code_valid_until": o.code_valid_until, "code_conditions": o.code_conditions, "lowest_30d": o.lowest_30d,
         "suspicious_promo": o.suspicious_promo, "status": o.match_status, "missing": o.reject_reason,
         "cl": p.get("cl"), "watts": p.get("watts"), "speed_mts": p.get("speed_mts"), "ts": o.ts,
+        "source": o.source, "checked": p.get("manual_checked"), "unverified": p.get("unverified") or [], "tdp_w": p.get("tdp_w"),
     }
 
 
@@ -37,7 +38,7 @@ def requirements(wl: Watchlist, slot: str) -> str:
         return f"AM5, {'/'.join(sp['chipsets'])}, DDR5, {'/'.join(sp['form_factors'])}{cap}"
     if slot == "ram":
         return (f"{sp['total_gb']} GB ({sp['modules']}×{sp['total_gb'] // sp['modules']} GB) {sp['type']}, {'/'.join(map(str, sp['speeds_mts']))} MT/s, "
-                f"CL{sp['cl_min']}–CL{sp['cl_max']}, EXPO. Im niższe CL, tym lepiej (wybieramy je do +{wl.settings['ram_cl_prefer_pct']}% ceny)")
+                f"CL{sp['cl_min']}–CL{sp['cl_max']}, {'EXPO wymagane' if sp['expo'] in (True, 'required') else 'EXPO mile widziane'}. Im niższe CL, tym lepiej (wybieramy je do +{wl.settings['ram_cl_prefer_pct']}% ceny)")
     if slot == "ssd":
         return f"{sp['capacity_tb']} TB M.2 NVMe PCIe Gen{sp['pcie_gen']}, odczyt ≥ {sp['min_read_mbs']} MB/s, bez QLC bez cache DRAM{cap}"
     if slot == "psu":
@@ -73,7 +74,7 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
             "recommended": r.id == (rec["in_budget"] or rec["closest"]),
             "id": r.id, "gpu": r.gpu, "cpu": r.cpu, "total": r.total, "complete": r.complete, "missing": r.missing,
             "budget": r.budget_pln, "budget_diff": r.budget_diff, "within_budget": r.within_budget,
-            "min_psu_watts": r.min_psu_watts, "errors": r.errors, "warnings": r.warnings,
+            "min_psu_watts": r.min_psu_watts, "min_cooler_tdp": r.min_cooler_tdp, "errors": r.errors, "warnings": r.warnings,
             "basket": ({"shop": r.basket.shop, "total": r.basket.total, "shipping": r.basket.shipping,
                         "diff": r.basket_diff} if r.basket else None),
             "parts": {s: (offer_json(o) if o else None) for s, o in r.parts.items()},

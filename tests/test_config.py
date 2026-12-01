@@ -25,7 +25,7 @@ def errors_of(fn, data):
 
 def test_real_configs_load():
     wl = load_watchlist(ROOT / "watchlist.yml")
-    assert wl.budget_pln == 8000
+    assert wl.budget_pln == 8500
     assert [b.id for b in wl.builds] == ["A", "B", "C", "D", "E", "F"]
     assert wl.slots["mb"].max_price == 900
     assert wl.psu_by_gpu["rx-9070-xt"] == 750
@@ -131,3 +131,15 @@ def test_priorities_validated():
     assert "priorities.gpu" in msg and "priorities.cpu" in msg and "priorities: dozwolone tylko" in msg
     wl = load_watchlist(ROOT / "watchlist.yml")
     assert wl.priorities["gpu"][0] == "rtx-5070-ti" and wl.priorities["cpu"][0] == "r7-9800x3d"
+
+
+def test_cpu_tdp_and_brand_mode_validated():
+    d = raw_watch()
+    del d["cpu_tdp_w"]["r5-9600x"]
+    d["slots"]["case"]["spec"]["brand_mode"] = "nope"
+    d["slots"]["cooler"]["spec"]["trusted_brands"] = "Endorfy"
+    d["cooler_tdp_margin"] = 9
+    msg = errors_of(parse_watchlist, d)
+    assert "nie ma wpisu w cpu_tdp_w" in msg and "brand_mode" in msg and "trusted_brands" in msg and "cooler_tdp_margin" in msg
+    wl = load_watchlist(ROOT / "watchlist.yml")
+    assert wl.slots["case"].spec["brand_mode"] == "reject" and "Endorfy" in wl.slots["cooler"].spec["trusted_brands"]

@@ -30,6 +30,8 @@ def cmd_run(argv: list[str]) -> int:
     ap.add_argument("--spec-enrich", type=int, default=10, help="ile najtańszych ofert 'do weryfikacji' na slot uzupełnić ze strony produktu (0 = wyłącz)")
     ap.add_argument("--no-alerts", action="store_true")
     ap.add_argument("--no-pepper", action="store_true", help="pomiń kody z Pepper.pl")
+    ap.add_argument("--manual", default="manual_offers.yml", help="plik z ręcznymi ofertami (sklepy blokujące boty)")
+    ap.add_argument("--no-manual", action="store_true", help="pomiń ręczne oferty")
     ap.add_argument("--no-allegro", action="store_true", help="pomiń Allegro (domyślnie włączone, gdy są klucze ALLEGRO_*)")
     ap.add_argument("--max-pages", type=int, help="nadpisz max_pages dla wszystkich sklepów")
     a = ap.parse_args(argv)
@@ -45,6 +47,17 @@ def cmd_run(argv: list[str]) -> int:
     fetcher = make_fetcher(shops)
     print(f"Start {ts}  (tryb: {'DRY-RUN' if a.dry_run else 'zapis do ' + a.db})")
     res = runner.scrape(wl, shops, fetcher, ts, a.shop, a.slot)
+    if not a.no_manual:
+        from . import manual
+
+        try:
+            man = manual.load_offers(wl, a.manual, ts)
+        except manual.ManualError as e:
+            print(e, file=sys.stderr)
+            return 2
+        if man:
+            print(f"Ręczne oferty: {len(man)}")
+            res.offers.extend(man)
     if not a.no_allegro:
         from . import allegro
 

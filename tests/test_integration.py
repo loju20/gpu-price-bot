@@ -36,7 +36,7 @@ def test_full_pipeline_scrape_save_alert_export(tmp_path, monkeypatch):
     path = export.export(conn, WL, shops(), NOW, tmp_path / "d.json")
     data = json.loads(path.read_text(encoding="utf-8"))
     ram = next(s for s in data["slots"] if s["slot"] == "ram")["groups"][0]
-    assert ram["offers"] and ram["offers"][0]["price_effective"] == 3355
+    assert ram["offers"] and ram["offers"][0]["price_effective"] == 2599
     assert data["status"][0]["status"] == "ok" and "webhooks" not in json.dumps(data)
 
 

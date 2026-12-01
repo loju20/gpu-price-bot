@@ -1,0 +1,19 @@
+# Ręczne oferty ze sklepów, których bot nie może pobierać automatycznie (RTV Euro AGD, Media Expert zwracają 403 botom).
+# Wpisz cenę ze strony sklepu i datę sprawdzenia. Bot oceni ofertę matcherem (tak samo jak resztę), ale NIE odwiedza sklepu.
+# Oferta starsza niż max_age_days od daty "checked" jest pomijana, więc po tygodniu trzeba ją odświeżyć albo usunąć.
+#
+# Pola: shop, slot (gpu/cpu/mb/ram/psu/cooler/ssd/case), title (pełna nazwa jak w sklepie), url (https://...),
+#       price (zł), checked (RRRR-MM-DD), opcjonalnie: shipping (0 = odbiór/darmowa), lowest_30d (Omnibus),
+#       price_before, in_stock (true/false), spec (dodatkowy opis parametrów), note (notatka dla Ciebie).
+
+max_age_days: 7
+
+offers:
+  - shop: "RTV Euro AGD (ręcznie)"
+    slot: ram
+    title: "Pamięć RAM Patriot Viper Venom DDR5 32GB (2 x 16GB) 6000 CL36 Szary"
+    url: "https://www.euro.com.pl/"          # podmień na link do produktu (nr kat. 1308899)
+    price: 2169
+    lowest_30d: 2269
+    checked: "2026-12-01"
+    note: "Wpisane ze zdjęcia strony sklepu. Zamień url na bezpośredni link do produktu."

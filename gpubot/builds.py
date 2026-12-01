@@ -35,6 +35,7 @@ class BuildResult:
     warnings: list[str] = field(default_factory=list)    # uwagi (wywnioskowane parametry, szacowana dostawa)
     basket: Basket | None = None
     basket_diff: float | None = None
+    min_cooler_tdp: int = 0
 
 
 def tier(wl: Watchlist, slot: str, model_id: str) -> int:
@@ -70,7 +71,13 @@ def psu_min_watts(wl: Watchlist, gpu_id: str) -> int:
     return max(wl.psu_by_gpu[gpu_id] + wl.psu_margin_w, wl.slots["psu"].spec["min_watts"])
 
 
-def _pick_parts(offers: list[Offer], wl: Watchlist, build: Build, min_w: int) -> dict[str, Offer | None]:
+def cooler_min_tdp(wl: Watchlist, cpu_id: str) -> int:
+    """Minimalne TDP chłodzenia dla procesora z wariantu: max(próg slotu, TDP CPU x margines)."""
+    import math
+    return max(wl.slots["cooler"].spec["min_tdp_w"], math.ceil(wl.cpu_tdp_w.get(cpu_id, 0) * wl.cooler_tdp_margin))
+
+
+def _pick_parts(offers: list[Offer], wl: Watchlist, build: Build, min_w: int, min_tdp: int | None = None) -> dict[str, Offer | None]:
     parts: dict[str, Offer | None] = {}
     for slot in SLOTS:
         if slot == "gpu":
@@ -79,12 +86,14 @@ def _pick_parts(offers: list[Offer], wl: Watchlist, build: Build, min_w: int) ->
             parts[slot] = best(offers, wl, slot, model_id=build.cpu)
         elif slot == "psu":
             parts[slot] = best(offers, wl, slot, min_watts=min_w)
+        elif slot == "cooler":
+            parts[slot] = best(offers, wl, slot, min_tdp=min_tdp if min_tdp is not None else cooler_min_tdp(wl, build.cpu))
         else:
             parts[slot] = best(offers, wl, slot)
     return parts
 
 
-def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int) -> tuple[list[str], list[str]]:
+def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int, min_tdp: int = 0) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     mb, ram, psu, case, cooler = (parts.get(s) for s in ("mb", "ram", "psu", "case", "cooler"))
@@ -102,6 +111,8 @@ def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int) -> t
             errors.append(f"obudowa: maks. długość GPU {case.params.get('gpu_len_mm')} mm < {need} mm")
     if cooler and not cooler.params.get("am5") and cooler.params.get("socket_other_only", False):
         errors.append("chłodzenie bez wsparcia AM5")
+    if cooler and cooler.params.get("tdp_w") is not None and cooler.params["tdp_w"] < min_tdp:
+        errors.append(f"chłodzenie {cooler.params['tdp_w']} W TDP < wymagane {min_tdp} W dla tego procesora")
     for slot, o in parts.items():
         if not o:
             continue
@@ -115,12 +126,12 @@ def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int) -> t
 
 
 def cheapest_basket(offers: list[Offer], wl: Watchlist, build: Build, min_w: int,
-                    shops: dict[str, ShopConfig] | None = None) -> Basket | None:
+                    shops: dict[str, ShopConfig] | None = None, min_tdp: int | None = None) -> Basket | None:
     """Najtańszy sklep, który ma wszystkie części naraz; dostawa liczona raz."""
     best_basket: Basket | None = None
     for shop in sorted({o.shop for o in offers}):
         shop_offers = [o for o in offers if o.shop == shop]
-        parts = _pick_parts(shop_offers, wl, build, min_w)
+        parts = _pick_parts(shop_offers, wl, build, min_w, min_tdp)
         if any(p is None for p in parts.values()):
             continue
         items_total = round(sum(p.price_best for p in parts.values()), 2)
@@ -141,16 +152,17 @@ def cheapest_basket(offers: list[Offer], wl: Watchlist, build: Build, min_w: int
 def evaluate_build(build: Build, offers: list[Offer], wl: Watchlist,
                    shops: dict[str, ShopConfig] | None = None) -> BuildResult:
     min_w = psu_min_watts(wl, build.gpu)
-    parts = _pick_parts(offers, wl, build, min_w)
+    min_tdp = cooler_min_tdp(wl, build.cpu)
+    parts = _pick_parts(offers, wl, build, min_w, min_tdp)
     missing = [s for s, o in parts.items() if o is None]
     total = round(sum(o.price_effective for o in parts.values() if o), 2)
     complete = not missing
-    errors, warnings = check_compat(parts, wl, min_w)
+    errors, warnings = check_compat(parts, wl, min_w, min_tdp)
     diff = round(wl.budget_pln - total, 2) if complete else None
     res = BuildResult(build.id, build.gpu, build.cpu, parts, total, complete, missing, wl.budget_pln, diff,
-                      (diff >= 0) if diff is not None else None, min_w, errors, warnings)
+                      (diff >= 0) if diff is not None else None, min_w, errors, warnings, min_cooler_tdp=min_tdp)
     if complete:
-        res.basket = cheapest_basket(offers, wl, build, min_w, shops)
+        res.basket = cheapest_basket(offers, wl, build, min_w, shops, min_tdp)
         if res.basket:
             res.basket_diff = round(wl.budget_pln - res.basket.total, 2)
     return res

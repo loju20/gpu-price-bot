@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from . import db
-from .builds import BuildResult, evaluate_all, psu_min_watts
+from .builds import BuildResult, cooler_min_tdp, evaluate_all, psu_min_watts
 from .config import SLOTS, ShopConfig, Shops, Watchlist
 from .matcher import evaluate
 from .models import Offer
@@ -140,6 +140,10 @@ def winners(offers: list[Offer], wl: Watchlist, top: int = 2) -> list[Offer]:
         elif slot == "psu":
             for b in wl.builds:
                 for o in rank(offers, wl, slot, min_watts=psu_min_watts(wl, b.gpu))[:top]:
+                    out[o.url] = o
+        elif slot == "cooler":
+            for b in wl.builds:
+                for o in rank(offers, wl, slot, min_tdp=cooler_min_tdp(wl, b.cpu))[:top]:
                     out[o.url] = o
         else:
             for o in rank(offers, wl, slot)[:top]:

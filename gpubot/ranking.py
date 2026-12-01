@@ -6,7 +6,7 @@ from .models import Offer
 
 
 def eligible(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None = None,
-             min_watts: int | None = None) -> list[Offer]:
+             min_watts: int | None = None, min_tdp: int | None = None) -> list[Offer]:
     cap = wl.slots[slot].max_price
     floor = wl.slots[slot].min_price
     out = []
@@ -22,18 +22,20 @@ def eligible(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None
             continue
         if min_watts is not None and (o.params.get("watts") or 0) < min_watts:
             continue
+        if min_tdp is not None and (o.params.get("tdp_w") or 0) < min_tdp:
+            continue
         out.append(o)
     return out
 
 
 def rank(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None = None,
-         min_watts: int | None = None) -> list[Offer]:
+         min_watts: int | None = None, min_tdp: int | None = None) -> list[Offer]:
     """Lista ofert, zwycięzca pierwszy, reszta wg price_effective rosnąco.
 
     RAM: w granicach ram_cl_prefer_pct od najtańszej wygrywa niższe CL (remis: tańsza).
     Zasilacz: w granicach prefer_within_pct od najtańszej wygrywa najtańsza oferta o mocy >= prefer_watts.
     """
-    items = sorted(eligible(offers, wl, slot, model_id, min_watts), key=lambda o: (o.price_effective, o.title))
+    items = sorted(eligible(offers, wl, slot, model_id, min_watts, min_tdp), key=lambda o: (o.price_effective, o.title))
     if len(items) < 2:
         return items
     cheapest = items[0]
@@ -58,6 +60,6 @@ def rank(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None = N
 
 
 def best(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None = None,
-         min_watts: int | None = None) -> Offer | None:
-    r = rank(offers, wl, slot, model_id, min_watts)
+         min_watts: int | None = None, min_tdp: int | None = None) -> Offer | None:
+    r = rank(offers, wl, slot, model_id, min_watts, min_tdp)
     return r[0] if r else None

@@ -32,6 +32,9 @@ function extra(o) {
   if (o.watts) bits.push(o.watts + " W");
   return bits.join(", ");
 }
+function sourceBadge(o) {
+  return o.source === "manual" ? badge("ręcznie, sprawdzone " + (o.checked || "?"), "warn") : null;
+}
 function codeBadge(o) {
   if (!o.code) return null;
   if (o.code_source === "shop") return badge("kod " + o.code + " → " + zl(o.price_with_code), "ok");
@@ -74,7 +77,7 @@ function renderBuilds(d) {
       const name = s === "gpu" ? b.gpu_label : s === "cpu" ? b.cpu_label : null;
       return h("tr", { class: core ? "core-row" : "" },
         h("td", { class: "slot" }, SLOT_PL[s]),
-        o ? h("td", {}, h("a", { href: o.url }, (name && core ? name + " " : "") + o.title.slice(0, 54)), " ", s === "ram" ? clBadge(o.cl) : null, codeBadge(o),
+        o ? h("td", {}, h("a", { href: o.url }, (name && core ? name + " " : "") + o.title.slice(0, 54)), " ", s === "ram" ? clBadge(o.cl) : null, codeBadge(o), sourceBadge(o),
             h("div", { class: "muted" }, o.shop + (extra(o) ? " · " + extra(o) : "")))
           : h("td", { class: "muted" }, "brak oferty"),
         h("td", { class: "num" }, o ? zl(o.price_effective) : "-"));
@@ -151,7 +154,7 @@ function renderParts(d) {
     const isRam = s.slot === "ram";
     const rows = g.offers.map((o, i) => h("tr", { class: i === 0 ? "best" : "" },
       h("td", {}, i === 0 ? badge("wybrana", "ok") : null, o.shop),
-      h("td", {}, h("a", { href: o.url }, o.title.slice(0, 78)), " ", codeBadge(o), o.suspicious_promo ? badge("podejrzana promocja", "bad") : null,
+      h("td", {}, h("a", { href: o.url }, o.title.slice(0, 78)), " ", codeBadge(o), sourceBadge(o), o.suspicious_promo ? badge("podejrzana promocja", "bad") : null,
         extra(o) ? h("div", { class: "muted" }, extra(o)) : null),
       isRam ? h("td", {}, clBadge(o.cl), o.cl != null && o.cl === minCl && g.offers.length > 1 ? badge("najniższe CL", "ok") : null) : null,
       h("td", { class: "num" }, zl(o.price_list)),

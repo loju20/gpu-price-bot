@@ -99,7 +99,7 @@ def test_summary_table_budget_and_movers():
     db.save_offers(conn, offers)
     emb = alerting.summary_embeds(conn, WL, db.current_offers(conn, NOW, 1), builds, NOW, TS, ["Komputronik/ssd: blocked"])
     text = " ".join(e.get("description", "") for e in emb)
-    assert "Wariant" in text and "8 000 zł" in text and "niekompletny" in text       # B, C, D bez GPU/CPU
+    assert "Wariant" in text and alerting.zl(WL.budget_pln) in text and "niekompletny" in text       # B, C, D bez GPU/CPU
     assert any("Tanieją" in e.get("description", "") and "GPU" in e.get("description", "") for e in emb)
     assert "Komputronik/ssd: blocked" in emb[-1]["footer"]["text"]
 

@@ -219,7 +219,7 @@ def test_item_to_offer_uses_card_spec_and_rejects_wrong_ram():
     items = {i.title: i for i in listing("x-kom")}
     nolabel = next(i for t, i in items.items() if "Patriot 32GB (2x16GB) 6000MT/s CL30" in t)
     r = runner.item_to_offer("x-kom", "ram", nolabel, WL, "t")
-    assert r.params["cl"] == 30 and r.params["total_gb"] == 32 and r.match_status == "review"   # brak EXPO w opisie
+    assert r.params["cl"] == 30 and r.params["total_gb"] == 32 and r.match_status == "ok" and r.params["unverified"]   # brak EXPO w opisie: oferta ok z ostrzeżeniem
     good = next(i for t, i in items.items() if "Kingston FURY 32GB (2x16GB) 6000MT/s CL30" in t)
     o = runner.item_to_offer("x-kom", "ram", good, WL, "t")
     assert o.match_status == "ok" and o.price_effective == 3355.0 and o.shipping == 0.0
@@ -237,12 +237,12 @@ def test_no_profile_shop_reports_error():
 def test_ram_speed_without_unit_and_ddr5_from_category():
     from gpubot.matcher import evaluate
     r = evaluate("ram", "GOODRAM 32GB (2x16GB) 6000 CL30 Rival Charge EXPO", WL)
-    assert r.params["speed_mts"] == 6000 and r.status == "review" and "standard" in r.missing   # DDR5 nie wynika z tytułu
+    assert r.params["speed_mts"] == 6000 and r.status == "ok" and r.params["type_inferred"]      # DDR5 wynika z prędkości 6000 MT/s
     it = Item("Kingston FURY 32GB (2x16GB) 6000MT/s CL30 Beast Black EXPO", "https://x/p/1", 3355.0, True)
     o = runner.item_to_offer("x-kom", "ram", it, WL, "t", "https://www.x-kom.pl/g-5/c/3402-pamieci-ram-ddr5.html")
     assert o.match_status == "ok"
     o2 = runner.item_to_offer("Morele", "ram", it, WL, "t", "https://www.morele.net/kategoria/pamieci-ram-38/")
-    assert o2.match_status == "review"          # kategoria mieszana DDR4/DDR5: bez wskazówki
+    assert o2.match_status == "ok"              # kategoria mieszana, ale 6000 MT/s to nie DDR4
 
 
 def test_implausible_code_discount_is_ignored_in_enrich(monkeypatch):
@@ -284,7 +284,7 @@ def test_enrich_review_keeps_going_until_it_finds_matches():
     offers, pages = [], {}
     for i in range(9):                       # 8 tanich, odrzuconych po sprawdzeniu + 1 droga, pasująca
         u = f"https://x/c/{i}"
-        offers.append(mk("x", "case", 200 + i, None, url=u, title=f"Obudowa {i}", match_status="review"))
+        offers.append(mk("x", "case", 200 + i, None, url=u, title=f"Obudowa Endorfy {i}", match_status="review"))
         pages[u] = bad if i < 8 else good
     ff = FakeFetcher(pages)
     runner.enrich_review(ff, offers, WL, per_slot=6, log=lambda s: None)
