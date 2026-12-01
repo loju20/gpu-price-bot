@@ -269,9 +269,28 @@ def evaluate(slot: str, title: str, wl: Watchlist, extra: str = "") -> MatchResu
     if slot in ("gpu", "cpu"):
         return _model_slot(slot, full, wl)
     if slot == "cooler":
-        return _cooler(full, wl.slots[slot].spec, title_n)
-    if slot == "case":
-        return _case(full, wl.slots[slot].spec, title_n)
-    if slot == "psu":
-        return _psu(full, wl.slots[slot].spec, title_n)
-    return _SPEC_EVAL[slot](full, wl.slots[slot].spec)
+        res = _cooler(full, wl.slots[slot].spec, title_n)
+    elif slot == "case":
+        res = _case(full, wl.slots[slot].spec, title_n)
+    elif slot == "psu":
+        res = _psu(full, wl.slots[slot].spec, title_n)
+    else:
+        res = _SPEC_EVAL[slot](full, wl.slots[slot].spec)
+    if res.status == REVIEW and not _has_signal(slot, res.params):
+        # brak jakiejkolwiek cechy tej części (np. czujnik czadu w kategorii RAM): to nie jest kandydat do weryfikacji
+        return MatchResult(REJECTED, slot, None, res.params, f"brak cech części ({slot})")
+    return res
+
+
+_SIGNALS = {
+    "ram": ("type", "total_gb", "speed_mts", "cl", "modules"),
+    "ssd": ("capacity_gb", "gen", "read_mbs", "nvme", "m2"),
+    "psu": ("watts", "efficiency", "atx", "modular"),
+    "mb": ("chipset", "socket", "form", "memory"),
+    "cooler": ("am5", "tdp_w", "fan_mm"),
+    "case": ("tower", "atx", "mesh", "fans", "gpu_len_mm"),
+}
+
+
+def _has_signal(slot: str, params: dict) -> bool:
+    return any(params.get(k) not in (None, False, 0, "") for k in _SIGNALS.get(slot, ()))

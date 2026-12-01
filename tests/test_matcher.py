@@ -403,3 +403,11 @@ def test_case_min_price_100_and_mesh_preferred_in_ranking():
     far = mk("x", "case", 400, params={"mesh": True}, url="https://x/c/400")
     assert best([cheap_junk, plain, airflow], WL, "case").price_effective == 190          # <100 zł pomijamy; siatka w +30% wygrywa
     assert best([plain, far], WL, "case").price_effective == 150                           # siatka za drogo (> +30%): tańsza
+
+
+def test_unrelated_items_in_category_are_rejected_not_reviewed():
+    for slot, title in (("ram", "Qoltec Certyfikowany bezprzewodowy Czujnik tlenku węgla"), ("ram", "DELL X7K8W panel drive bay"),
+                        ("psu", "Kabel HDMI 2m"), ("ssd", "Etui na telefon")):
+        r = ev(slot, title)
+        assert r.status == REJECTED, (slot, title)
+    assert ev("ram", "Kingston FURY 32GB DDR5").status == REVIEW          # są cechy RAM, brak szczegółów: nadal do weryfikacji
