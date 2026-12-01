@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 
 import pytest
@@ -242,3 +243,32 @@ def test_silent_mode_can_be_turned_off(monkeypatch):
     calls = []
     discord.send([{"title": "a"}], url=URL, post=lambda u, json=None, timeout=None: calls.append(json) or R(), sleep=lambda s: None)
     assert "flags" not in calls[0] and calls[0]["allowed_mentions"] == {"parse": []}
+
+
+# --- podsumowanie przy zmianie zestawów i limit alertów ----------------------------------------------------------
+def test_summary_sent_again_when_best_builds_change_not_when_stable():
+    conn, offers, builds = summary_setup()
+    assert alerting.summary_changed(conn, builds, WL)                    # pierwszy raz
+    db.set_meta(conn, "summary_sig", json.dumps(alerting.summary_signature(builds, WL)))
+    assert not alerting.summary_changed(conn, builds, WL)                # bez zmian
+    sig = alerting.summary_signature(builds, WL)
+    db.set_meta(conn, "summary_sig", json.dumps([[sig[0][0], round(sig[0][1] * 1.04)]]))
+    assert alerting.summary_changed(conn, builds, WL)                    # cena rekomendacji zmieniła się o >= 3%
+    db.set_meta(conn, "summary_sig", json.dumps([[sig[0][0], round(sig[0][1] * 1.01)]]))
+    assert not alerting.summary_changed(conn, builds, WL)                # 1%: ignorujemy
+    db.set_meta(conn, "summary_sig", json.dumps([["Z", sig[0][1]]]))
+    assert alerting.summary_changed(conn, builds, WL)                    # inny wariant na czele
+
+
+def test_process_alerts_summary_first_then_capped_alerts_and_records_only_sent(monkeypatch):
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", URL)
+    conn, offers, builds = summary_setup()
+    many = [alerting.Alert("gpu", f"g{i}", f"GPU {i}", mk("x", "gpu", 1000 + i, "rx-9070", url=f"https://x/a{i}"), ["test"], None, None, float(i)) for i in range(12)]
+    monkeypatch.setattr(alerting, "find_alerts", lambda *a, **k: many)
+    sent = []
+    res = alerting.process_alerts(conn, WL, None, NOW, TS, builds, send=lambda e, **k: sent.append(e) or 1, log=lambda s: None)
+    embeds = sent[0]
+    assert res["alerts"] == 8 and res["skipped_alerts"] == 4 and res["summary"] is True
+    assert embeds[0]["title"].startswith("Dzienne podsumowanie") and "Pominięto 4" in embeds[-1]["footer"]["text"]
+    assert conn.execute("SELECT COUNT(*) FROM alerts_sent").fetchone()[0] == 8
+    assert db.get_meta(conn, "summary_sig") and db.get_meta(conn, "last_summary_date")

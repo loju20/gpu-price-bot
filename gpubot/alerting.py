@@ -1,6 +1,7 @@
 """Reguły alertów, embedy Discorda i podsumowanie dzienne (~7:00 czasu polskiego)."""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -27,6 +28,7 @@ class Alert:
     reasons: list[str] = field(default_factory=list)
     prev_min: float | None = None
     median7: float | None = None
+    score: float = 0.0          # siła okazji (% poniżej poprzedniego minimum lub mediany) do sortowania
 
 
 def candidates(offers: list[Offer], wl: Watchlist) -> list[tuple[str, str, str, Offer, float | None]]:
@@ -63,7 +65,8 @@ def find_alerts(conn, wl: Watchlist, offers: list[Offer], now: datetime, ts: str
             reasons.append(f"poniżej Twojego progu {zl(threshold)}")
         if not reasons or db.alert_sent_recently(conn, o.url, p, now):
             continue
-        alerts.append(Alert(slot, key, label, o, reasons, hist, med))
+        score = max([(hist - p) / hist * 100 for _ in [0] if hist] + [(med - p) / med * 100 for _ in [0] if med] + [0.0])
+        alerts.append(Alert(slot, key, label, o, reasons, hist, med, round(score, 1)))
     return alerts
 
 
@@ -252,27 +255,57 @@ def latest_problems(conn, ts: str) -> list[str]:
     return [f"{r['shop']}/{r['slot']}: {r['status']}" for r in rows][:12]
 
 
+MAX_ALERTS_PER_RUN = 8
+SUMMARY_CHANGE_PCT = 3.0
+
+
+def summary_signature(builds: list[BuildResult], wl: Watchlist) -> list[list]:
+    return [[r.id, round(cost(r))] for r in top_builds(builds, wl, 5)]
+
+
+def summary_changed(conn, builds: list[BuildResult], wl: Watchlist) -> bool:
+    """Czy najlepsze zestawy zmieniły się od ostatniego podsumowania: inna trójka na czele albo cena rekomendacji o >= 3%."""
+    sig = summary_signature(builds, wl)
+    raw = db.get_meta(conn, "summary_sig")
+    prev = json.loads(raw) if raw else None
+    if prev is None:
+        return bool(sig)
+    if [x[0] for x in prev[:3]] != [x[0] for x in sig[:3]]:
+        return True
+    return bool(sig and prev and abs(sig[0][1] - prev[0][1]) >= prev[0][1] * SUMMARY_CHANGE_PCT / 100)
+
+
 def process_alerts(conn, wl: Watchlist, shops: Shops, now: datetime, ts: str, builds: list[BuildResult],
                    dry_run: bool = False, send=discord.send, log=print) -> dict:
+    """Wysyła (cicho): podsumowanie zestawów (raz dziennie po 7:00 oraz gdy najlepsze zestawy się zmienią), potem alerty (max 8)."""
     offers = db.current_offers(conn, now, max_age_h=1)
-    alerts = find_alerts(conn, wl, offers, now, ts)
-    result = {"alerts": len(alerts), "summary": False}
+    alerts = sorted(find_alerts(conn, wl, offers, now, ts), key=lambda a: -a.score)
+    skipped = max(0, len(alerts) - MAX_ALERTS_PER_RUN)
+    alerts = alerts[:MAX_ALERTS_PER_RUN]
+    result = {"alerts": len(alerts), "skipped_alerts": skipped, "summary": False}
+    live = bool(discord.webhook_url()) and not dry_run
+    due, changed = summary_due(conn, now), summary_changed(conn, builds, wl)
+    embeds: list[dict] = []
+    if due or changed:
+        embeds += summary_embeds(conn, wl, offers, builds, now, ts, latest_problems(conn, ts))
+        log(f"Podsumowanie zestawów gotowe ({'termin dzienny' if due else 'zmiana najlepszych zestawów'}).")
     if alerts:
-        log(f"Alerty: {len(alerts)}")
-        send([offer_embed(a) for a in alerts], dry_run=dry_run or discord.webhook_url() is None)
-        if not dry_run and discord.webhook_url():
-            for a in alerts:
-                db.record_alert(conn, ts, a.slot, a.group_key, a.offer.shop, a.offer.url, a.offer.price_effective, "; ".join(a.reasons))
-        elif not discord.webhook_url():
-            log("  (brak DISCORD_WEBHOOK_URL - alerty tylko wypisane, nie wysłane)")
-            for a in alerts:
-                log(f"  - {a.label} {a.offer.shop} {zl(a.offer.price_effective)}: {'; '.join(a.reasons)}")
-    if summary_due(conn, now):
-        embeds = summary_embeds(conn, wl, offers, builds, now, ts, latest_problems(conn, ts))
-        if discord.webhook_url() and not dry_run:
-            send(embeds)
+        log(f"Alerty: {len(alerts)}" + (f" (pominięto {skipped} słabszych)" if skipped else ""))
+        embeds += [offer_embed(a) for a in alerts]
+        if skipped:
+            embeds[-1].setdefault("footer", {"text": ""})
+            embeds[-1]["footer"]["text"] = (embeds[-1]["footer"]["text"] + f" Pominięto {skipped} słabszych alertów.").strip()
+    if embeds:
+        send(embeds, dry_run=not live)
+    if live:
+        if due or changed:
             db.set_meta(conn, "last_summary_date", warsaw(now).date().isoformat())
+            db.set_meta(conn, "summary_sig", json.dumps(summary_signature(builds, wl)))
             result["summary"] = True
-        else:
-            log("Podsumowanie dzienne gotowe (brak webhooka lub dry-run - nie wysłano).")
+        for a in alerts:
+            db.record_alert(conn, ts, a.slot, a.group_key, a.offer.shop, a.offer.url, a.offer.price_effective, "; ".join(a.reasons))
+    elif embeds:
+        log("  (brak DISCORD_WEBHOOK_URL albo dry-run: wiadomości tylko przygotowane, nie wysłane)")
+        for a in alerts:
+            log(f"  - {a.label} {a.offer.shop} {zl(a.offer.price_effective)}: {'; '.join(a.reasons)}")
     return result
