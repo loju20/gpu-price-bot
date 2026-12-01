@@ -85,3 +85,6 @@ jobs:
       - id: deploy
         if: ${{ inputs.dry_run != true }}
         uses: actions/deploy-pages@v4
+        with:
+          timeout: 300000
+        continue-on-error: true   # zawieszone wdrożenie Pages nie może oznaczać całego przebiegu jako błąd
