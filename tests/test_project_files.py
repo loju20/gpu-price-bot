@@ -33,3 +33,17 @@ def test_no_webhook_url_in_tracked_files():
 def test_env_example_has_no_value():
     line = [l for l in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines() if l.startswith("DISCORD_WEBHOOK_URL")]
     assert line and line[0].strip() == "DISCORD_WEBHOOK_URL="
+
+
+def test_all_modules_import_and_cli_commands_exist():
+    import importlib
+    import pkgutil
+
+    import gpubot
+
+    for m in pkgutil.walk_packages(gpubot.__path__, "gpubot."):
+        importlib.import_module(m.name)
+    from gpubot import cli
+
+    for fn in ("cmd_run", "cmd_test_alert", "cmd_summary", "cmd_export", "cmd_discover"):
+        assert callable(getattr(cli, fn))

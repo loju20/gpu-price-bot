@@ -147,6 +147,5 @@ def cmd_discover(argv: list[str]) -> int:
     pages = compare.discover(fetcher, wl)
     print(compare.report(pages))
     compare.save(pages)
-    print(f"
-Zapytań HTTP: {fetcher.requests_made}; zapisano data/discovery.json")
+    print(f"\nZapytań HTTP: {fetcher.requests_made}; zapisano data/discovery.json")
     return 0
