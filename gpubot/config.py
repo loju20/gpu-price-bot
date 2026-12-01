@@ -54,7 +54,8 @@ class SlotConfig:
     mode: str                   # model | spec
     models: list[ModelEntry] = field(default_factory=list)
     spec: dict = field(default_factory=dict)
-    max_price: float | None = None
+    max_price: float | None = None      # limit ceny towaru w rankingu (sloty spec)
+    alert_below: float | None = None    # próg alertu price_effective (sloty spec; dla modeli służy ModelEntry.max_price)
 
 
 @dataclass
@@ -86,6 +87,7 @@ class ShopConfig:
     categories: dict[str, str]
     free_shipping_from: float | None = None
     reason: str = ""
+    max_pages: int = 3
 
 
 @dataclass
@@ -153,6 +155,10 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
             err.append(f"slots.{name}.max_price: oczekiwano liczby >= 0 lub null")
         else:
             sc.max_price = raw.get("max_price")
+        if not _num(raw.get("alert_below")) or (raw.get("alert_below") or 0) < 0:
+            err.append(f"slots.{name}.alert_below: oczekiwano liczby >= 0 lub null")
+        else:
+            sc.alert_below = raw.get("alert_below")
         if mode == "model":
             ids: set[str] = set()
             for i, m in enumerate(raw.get("models") or []):
@@ -320,6 +326,9 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         fs = raw.get("free_shipping_from")
         if not _num(fs) or (fs or 0) < 0:
             err.append(f"{where}.free_shipping_from: liczba >= 0 lub null")
+        mp = raw.get("max_pages", 3)
+        if not isinstance(mp, int) or not 1 <= mp <= 10:
+            err.append(f"{where}.max_pages: liczba całkowita 1-10")
         cats = raw.get("categories") or {}
         host = None
         for slot, url in cats.items():
@@ -338,7 +347,7 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         if not enabled and not raw.get("reason"):
             err.append(f"{where}: wyłączony sklep wymaga pola reason (dlaczego pomijamy)")
         shops[name] = ShopConfig(name, enabled, engine, float(delay) if _num(delay, False) else 4.0, dict(cats),
-                                 fs, raw.get("reason", ""))
+                                 fs, raw.get("reason", ""), mp if isinstance(mp, int) else 3)
     if not shops:
         err.append("shops: brak sklepów")
     if err:

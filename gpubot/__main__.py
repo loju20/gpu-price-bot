@@ -8,11 +8,23 @@ def main() -> int:
         from .probe import main as probe_main
 
         return probe_main(sys.argv[2:])
+    if cmd == "run":
+        from .cli import cmd_run
+
+        return cmd_run(sys.argv[2:])
+    if cmd == "test-alert":
+        from .cli import cmd_test_alert
+
+        return cmd_test_alert(sys.argv[2:])
+    if cmd == "summary":
+        from .cli import cmd_summary
+
+        return cmd_summary(sys.argv[2:])
     if cmd == "probe-slots":
         from .slots_probe import main as slots_main
 
         return slots_main(sys.argv[2:])
-    print("Polecenia: probe, probe-slots")
+    print("Polecenia: probe, probe-slots, run, summary, test-alert")
     return 0 if cmd == "help" else 2
 
 

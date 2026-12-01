@@ -66,6 +66,27 @@ CREATE TABLE IF NOT EXISTS runs (
   note TEXT
 );
 
+CREATE TABLE IF NOT EXISTS coupons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  shop TEXT NOT NULL,
+  slot TEXT,
+  model_id TEXT,
+  code TEXT NOT NULL,
+  title TEXT,
+  url TEXT,
+  percent INTEGER,
+  amount INTEGER,
+  min_order INTEGER,
+  valid_until TEXT,
+  verified INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+
 CREATE TABLE IF NOT EXISTS builds (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts TEXT NOT NULL,
@@ -182,18 +203,20 @@ def historic_min(conn, group_key: str, before_ts: str | None = None) -> float | 
     return conn.execute(q, args).fetchone()[0]
 
 
-def daily_mins(conn, group_key: str, now: datetime, days: int = 7) -> list[float]:
-    """Dzienne minima price_effective z ostatnich `days` dni (dla grupy)."""
+def daily_mins(conn, group_key: str, now: datetime, days: int = 7, before_ts: str | None = None) -> list[float]:
+    """Dzienne minima price_effective z ostatnich `days` dni (dla grupy); before_ts pomija bieżący przebieg."""
     since = iso(now - timedelta(days=days))
-    rows = conn.execute(
-        f"SELECT substr(ts,1,10) d, MIN(price_effective) m FROM offers WHERE group_key = ? AND ts >= ? AND {_VALID} GROUP BY d",
-        (group_key, since),
-    ).fetchall()
+    q = f"SELECT substr(ts,1,10) d, MIN(price_effective) m FROM offers WHERE group_key = ? AND ts >= ? AND {_VALID}"
+    args: list = [group_key, since]
+    if before_ts:
+        q += " AND ts < ?"
+        args.append(before_ts)
+    rows = conn.execute(q + " GROUP BY d", args).fetchall()
     return [r["m"] for r in rows]
 
 
-def median_7d(conn, group_key: str, now: datetime) -> float | None:
-    mins = daily_mins(conn, group_key, now, 7)
+def median_7d(conn, group_key: str, now: datetime, before_ts: str | None = None) -> float | None:
+    mins = daily_mins(conn, group_key, now, 7, before_ts)
     return statistics.median(mins) if mins else None
 
 
@@ -218,4 +241,24 @@ def save_build(conn, ts: str, result) -> None:
          result.basket.shop if result.basket else None, result.basket.total if result.basket else None,
          json.dumps(parts, ensure_ascii=False, default=str), json.dumps(result.warnings + result.errors, ensure_ascii=False)),
     )
+    conn.commit()
+
+
+def save_coupons(conn, ts: str, coupons) -> int:
+    conn.executemany(
+        "INSERT INTO coupons (ts, shop, slot, model_id, code, title, url, percent, amount, min_order, valid_until, verified) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,0)",
+        [(ts, c.shop, c.slot, c.model_id, c.code, c.title, c.url, c.percent, c.amount, c.min_order, c.valid_until) for c in coupons],
+    )
+    conn.commit()
+    return len(coupons)
+
+
+def get_meta(conn, key: str) -> str | None:
+    r = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return r[0] if r else None
+
+
+def set_meta(conn, key: str, value: str) -> None:
+    conn.execute("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
     conn.commit()

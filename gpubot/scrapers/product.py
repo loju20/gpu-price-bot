@@ -1,0 +1,56 @@
+"""Strona produktu (tylko dla zwycięzców): dostępność, dostawa, Omnibus, kod rabatowy ze sklepu."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from selectolax.lexbor import LexborHTMLParser
+
+from ..matcher.common import norm
+from .parse import _ld_objects, _offer_of, _shipping_from_offer, to_float
+
+OMNIBUS = re.compile(r"najnizsza cena[^0-9]{0,70}30\s*dni[^0-9]{0,40}(\d{1,3}(?:[ ]\d{3})*(?:,\d{2})?)\s?zl", re.I)
+CODE = re.compile(r"(?:cena\s+)?z kodem\s+([A-Z0-9][A-Z0-9_-]{3,19})\b\D{0,30}?(\d{1,3}(?:[ ]\d{3})*(?:,\d{2})?)\s?zl", re.I)
+CODE_UNTIL = re.compile(r"(?:wazny|wazna|do dnia|do)\s+(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})")
+
+
+@dataclass
+class ProductInfo:
+    in_stock: bool | None = None
+    price: float | None = None
+    shipping: float | None = None
+    lowest_30d: float | None = None
+    code: str | None = None
+    price_with_code: float | None = None
+    code_valid_until: str | None = None
+    code_conditions: str | None = None
+
+
+def parse_product_page(html: str) -> ProductInfo:
+    info = ProductInfo()
+    for obj in _ld_objects(html):
+        if obj.get("@type") != "Product":
+            continue
+        off = _offer_of(obj)
+        if off:
+            avail = str(off.get("availability", ""))
+            if avail:
+                info.in_stock = "InStock" in avail or "LimitedAvailability" in avail
+            info.price = to_float(off.get("price"))
+            info.shipping = _shipping_from_offer(off)
+        break
+    text = norm(LexborHTMLParser(html).text(separator=" ", strip=True)) if html else ""
+    m = OMNIBUS.search(text)
+    if m:
+        info.lowest_30d = to_float(m.group(1).replace(" ", ""))
+    m = CODE.search(text)
+    if m and "producenta" not in text[max(0, m.start() - 20): m.start()]:
+        info.code = m.group(1).upper()
+        info.price_with_code = to_float(m.group(2).replace(" ", ""))
+        tail = text[m.end(): m.end() + 160]
+        u = CODE_UNTIL.search(tail)
+        if u:
+            info.code_valid_until = f"{u.group(3)}-{int(u.group(2)):02d}-{int(u.group(1)):02d}"
+        cond = re.search(r"(od \d+ zl|min\w*\.? \w+ \d+ zl|przy zakupie[^.]{0,60}|tylko dla[^.]{0,50})", tail)
+        info.code_conditions = cond.group(1) if cond else None
+    return info

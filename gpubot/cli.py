@@ -1,0 +1,107 @@
+"""Polecenia CLI: run (przebieg), z trybem --dry-run."""
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import db, report, runner
+from .builds import evaluate_all
+from .config import ConfigError, load_shops, load_watchlist
+from .scrapers.fetch import Fetcher
+
+
+def make_fetcher(shops) -> Fetcher:
+    delays = {}
+    for s in shops.shops.values():
+        for url in s.categories.values():
+            delays[Fetcher.host(url)] = s.delay_s
+    return Fetcher(shops.user_agent, delays)
+
+
+def cmd_run(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="gpubot run")
+    ap.add_argument("--dry-run", action="store_true", help="nic nie zapisuj do bazy i nie wysyłaj alertów")
+    ap.add_argument("--shop", action="append", help="tylko wybrany sklep (można powtórzyć)")
+    ap.add_argument("--slot", action="append", help="tylko wybrany slot (można powtórzyć)")
+    ap.add_argument("--db", default="data/prices.db")
+    ap.add_argument("--watchlist", default="watchlist.yml")
+    ap.add_argument("--shops", default="shops.yml")
+    ap.add_argument("--no-enrich", action="store_true", help="nie pobieraj stron produktów zwycięzców")
+    ap.add_argument("--no-alerts", action="store_true")
+    ap.add_argument("--no-pepper", action="store_true", help="pomiń kody z Pepper.pl")
+    ap.add_argument("--max-pages", type=int, help="nadpisz max_pages dla wszystkich sklepów")
+    a = ap.parse_args(argv)
+    try:
+        wl, shops = load_watchlist(a.watchlist), load_shops(a.shops)
+    except ConfigError as e:
+        print(e, file=sys.stderr)
+        return 2
+    if a.max_pages:
+        for s in shops.shops.values():
+            s.max_pages = a.max_pages
+    now, ts = runner.now_ts()
+    fetcher = make_fetcher(shops)
+    print(f"Start {ts}  (tryb: {'DRY-RUN' if a.dry_run else 'zapis do ' + a.db})")
+    res = runner.scrape(wl, shops, fetcher, ts, a.shop, a.slot)
+    if not a.no_enrich:
+        print(f"Strony produktów (zwycięzcy): {runner.enrich(fetcher, res.offers, wl)}")
+    print("\n" + report.stats_table(res.stats))
+    print("\nNajtańsze oferty:\n" + report.best_table(res.offers, wl))
+    builds = evaluate_all(res.offers, wl, shops.shops)
+    print("\nZestawy:\n" + report.builds_table(builds))
+    print("\n" + report.review_list(res.offers))
+    print(f"\nZapytań HTTP: {fetcher.requests_made}")
+    if not a.dry_run:
+        conn = db.connect(a.db)
+        n = runner.save_run(conn, ts, res, wl)
+        for b in builds:
+            db.save_build(conn, ts, b)
+        db.save_coupons(conn, ts, coupons)
+        print(f"Zapisano {n} ofert do {a.db}")
+        if not a.no_alerts:
+            try:
+                from .alerting import process_alerts
+            except ImportError:
+                pass
+            else:
+                process_alerts(conn, wl, shops, now, ts, builds)
+    return 0
+
+
+def cmd_test_alert(argv: list[str]) -> int:
+    """Wysyła jedną wiadomość testową na webhook z DISCORD_WEBHOOK_URL (adres nigdy nie jest wypisywany)."""
+    from . import discord
+
+    if discord.webhook_url() is None:
+        print(f"Brak {discord.ENV}. Ustaw go: $env:{discord.ENV} = 'https://discord.com/api/webhooks/...' albo wpisz do pliku .env")
+        return 2
+    try:
+        n = discord.send([{"title": "gpu-price-bot: test", "description": "Webhook działa. To jest wiadomość testowa.", "color": 0x2ECC71}])
+    except RuntimeError as e:
+        print(discord.mask(str(e)))
+        return 1
+    print(f"Wysłano {n} wiadomość testową.")
+    return 0
+
+
+def cmd_summary(argv: list[str]) -> int:
+    """Podsumowanie dzienne z bazy: wypisuje JSON embedów (--send wysyła na Discord)."""
+    import json
+
+    from . import alerting, discord
+
+    ap = argparse.ArgumentParser(prog="gpubot summary")
+    ap.add_argument("--db", default="data/prices.db")
+    ap.add_argument("--send", action="store_true")
+    a = ap.parse_args(argv)
+    wl, shops = load_watchlist(), load_shops()
+    conn = db.connect(a.db)
+    now, ts = runner.now_ts()
+    offers = db.current_offers(conn, now, max_age_h=12)
+    builds = evaluate_all(offers, wl, shops.shops)
+    embeds = alerting.summary_embeds(conn, wl, offers, builds, now, ts, [])
+    if a.send:
+        print(f"Wysłano {discord.send(embeds)} wiadomości.")
+    else:
+        print(json.dumps(embeds, ensure_ascii=False, indent=2))
+    return 0
