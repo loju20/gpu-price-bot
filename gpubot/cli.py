@@ -29,6 +29,7 @@ def cmd_run(argv: list[str]) -> int:
     ap.add_argument("--no-enrich", action="store_true", help="nie pobieraj stron produktów zwycięzców")
     ap.add_argument("--no-alerts", action="store_true")
     ap.add_argument("--no-pepper", action="store_true", help="pomiń kody z Pepper.pl")
+    ap.add_argument("--no-allegro", action="store_true", help="pomiń Allegro (domyślnie włączone, gdy są klucze ALLEGRO_*)")
     ap.add_argument("--max-pages", type=int, help="nadpisz max_pages dla wszystkich sklepów")
     a = ap.parse_args(argv)
     try:
@@ -43,6 +44,11 @@ def cmd_run(argv: list[str]) -> int:
     fetcher = make_fetcher(shops)
     print(f"Start {ts}  (tryb: {'DRY-RUN' if a.dry_run else 'zapis do ' + a.db})")
     res = runner.scrape(wl, shops, fetcher, ts, a.shop, a.slot)
+    if not a.no_allegro:
+        from . import allegro
+
+        extra = allegro.fetch_offers(wl, ts)
+        res.offers.extend(extra)
     if not a.no_enrich:
         print(f"Strony produktów (zwycięzcy): {runner.enrich(fetcher, res.offers, wl)}")
     print("\n" + report.stats_table(res.stats))
@@ -125,4 +131,19 @@ def cmd_export(argv: list[str]) -> int:
     now, _ = runner.now_ts()
     path = export.export(db.connect(a.db), wl, shops, now, a.out)
     print(f"Zapisano {path} ({path.stat().st_size // 1024} KB)")
+    return 0
+
+
+def cmd_discover(argv: list[str]) -> int:
+    """Ręcznie: które sklepy poza naszą listą oferują modele GPU (Skąpiec). Nie działa w cronie."""
+    from . import compare
+
+    wl, shops = load_watchlist(), load_shops()
+    fetcher = make_fetcher(shops)
+    fetcher.default_delay = 8.0
+    pages = compare.discover(fetcher, wl)
+    print(compare.report(pages))
+    compare.save(pages)
+    print(f"
+Zapytań HTTP: {fetcher.requests_made}; zapisano data/discovery.json")
     return 0
