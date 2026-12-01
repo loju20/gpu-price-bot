@@ -94,3 +94,23 @@ def test_skapiec_discover_distinguishes_9070_from_xt_and_reports_new_shops():
     assert "rtx-5070-ti" in by_model
     text = compare.report(pages)
     assert "TanieKomputery.pl" in text and "poza naszą listą" in text and "Kandydaci na nowe sklepy" in text
+
+
+def test_skapiec_price_split_across_elements_and_delivery_ignored():
+    html = ('<div><img alt="Allegro"><span>2 220</span><span>,00 zł</span><span>Dostawa 0 zł</span></div>'
+            '<div><img alt="Empik.com"><span>Dostawa od 12,99 zł</span><span>2 349</span><span>,99 zł</span></div>')
+    assert dict(compare.parse_comparison(html)) == {"Allegro": 2220.0, "Empik.com": 2349.99}
+
+
+def test_skapiec_discover_skips_8gb_5060ti_for_16gb_model():
+    cat = ('<a href="/site/cat/14/comp/1" title="GIGABYTE GeForce RTX 5060 Ti GAMING OC 8G NVIDIA 8 GB GDDR7">x</a>'
+           '<a href="/site/cat/14/comp/2" title="ASUS GeForce RTX 5060 Ti Dual 16GB GDDR7">x</a>')
+
+    class F:
+        requests_made = 0
+
+        def get(self, url):
+            return cat if url.endswith("karty-graficzne.html") else COMP
+
+    pages = compare.discover(F(), WL, log=lambda s: None)
+    assert [p.title for p in pages if p.model_id == "rtx-5060-ti-16"] == ["ASUS GeForce RTX 5060 Ti Dual 16GB GDDR7"]

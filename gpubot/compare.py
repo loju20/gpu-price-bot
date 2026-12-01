@@ -17,7 +17,6 @@ from selectolax.lexbor import LexborHTMLParser
 
 from .config import Watchlist
 from .matcher.common import norm
-from .matcher.slots import match_model
 from .scrapers.parse import money_values
 from .pepper import SHOP_ALIASES
 
@@ -64,10 +63,12 @@ def parse_comparison(html: str) -> list[tuple[str, float]]:
             alts = {(i.attributes.get("alt") or "").strip() for i in node.css("img[alt]")}
             if len(alts) > 1:      # wyszliśmy poza wiersz jednej oferty
                 break
-            vals = money_values(node.text(separator=" ", strip=True))
+            text = node.text(separator=" ", strip=True).replace(" ,", ",")      # "2 220 ,00 zł" -> "2 220,00 zł"
+            vals = money_values(text)
             if vals:
-                if name not in out or vals[0][0] < out[name]:
-                    out[name] = vals[0][0]
+                price = max(v for v, _, _ in vals)       # w wierszu są też koszty dostawy (0-99 zł): cena towaru jest największa
+                if name not in out or price < out[name]:
+                    out[name] = price
                 break
     return sorted(out.items(), key=lambda x: x[1])
 
@@ -78,6 +79,14 @@ def known_shop(name: str) -> str | None:
         if any(a == n or a in n for a in aliases):
             return shop
     return None
+
+
+def _is_model(slot: str, title: str, model_id: str, wl: Watchlist) -> bool:
+    """Ten sam matcher co dla ofert (rozróżnia 9070/9070 XT oraz 5060 Ti 8 GB i 16 GB)."""
+    from .matcher import evaluate
+
+    m = evaluate(slot, title, wl)
+    return m.model_id == model_id and m.status != "rejected"
 
 
 def discover(fetcher, wl: Watchlist, categories: dict[str, str] | None = None, per_model: int = 1, log=print) -> list[ModelPage]:
@@ -92,7 +101,7 @@ def discover(fetcher, wl: Watchlist, categories: dict[str, str] | None = None, p
             log(f"Skąpiec: kategoria {slot} pominięta ({str(e)[:80]})")
             continue
         for model in wl.slots[slot].models:
-            hits = [(t, u) for t, u in items if match_model(norm(t), model)][:per_model]
+            hits = [(t, u) for t, u in items if _is_model(slot, t, model.id, wl)][:per_model]
             for title, link in hits:
                 try:
                     offers = parse_comparison(fetcher.get(link))
