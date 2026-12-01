@@ -26,7 +26,7 @@ def errors_of(fn, data):
 def test_real_configs_load():
     wl = load_watchlist(ROOT / "watchlist.yml")
     assert wl.budget_pln == 8000
-    assert [b.id for b in wl.builds] == ["A", "B", "C", "D"]
+    assert [b.id for b in wl.builds] == ["A", "B", "C", "D", "E", "F"]
     assert wl.slots["mb"].max_price == 900
     assert wl.psu_by_gpu["rx-9070-xt"] == 750
     sh = load_shops(ROOT / "shops.yml")
@@ -120,3 +120,14 @@ def test_psu_preference_config_validated():
     d["slots"]["psu"]["spec"]["trusted_brands"] = "Corsair"
     msg = errors_of(parse_watchlist, d)
     assert "prefer_within_pct" in msg and "trusted_brands" in msg
+
+
+def test_priorities_validated():
+    d = raw_watch()
+    d["priorities"]["gpu"] = ["rtx-5070-ti", "rx-9999"]
+    d["priorities"]["cpu"] = ["r5-9600x", "r5-9600x"]
+    d["priorities"]["ram"] = ["x"]
+    msg = errors_of(parse_watchlist, d)
+    assert "priorities.gpu" in msg and "priorities.cpu" in msg and "priorities: dozwolone tylko" in msg
+    wl = load_watchlist(ROOT / "watchlist.yml")
+    assert wl.priorities["gpu"][0] == "rtx-5070-ti" and wl.priorities["cpu"][0] == "r7-9800x3d"

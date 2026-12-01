@@ -8,7 +8,7 @@ budget_pln: 8000
 settings:
   allow_oem_tray: false        # true = dopuść wersje tray/OEM/bulk/MPK we wszystkich slotach
   allow_tray_cpu: true         # procesory mogą być w wersji tray (bez pudełka); inne części nadal tylko z gwarancją sklepu
-  ram_cl_prefer_pct: 5         # RAM: przy różnicy ceny poniżej tylu % wygrywa niższe CL
+  ram_cl_prefer_pct: 15        # RAM: przy różnicy ceny do tylu % wygrywa niższe CL (CL36 jest typowe; niższe CL zawsze lepsze)
   candidates_per_shop_slot: 5  # ile najtańszych ofert "ok" zapisywać na sklep x slot
   drop_alert_pct: 5            # alert: spadek >= X% względem mediany 7 dni
   suspicious_promo_pct: 10     # odrzucaj promocję, gdy cena "przed" > Omnibus + X%
@@ -122,3 +122,11 @@ builds:
   - {id: B, gpu: rx-9070-xt, cpu: r5-9600x}
   - {id: C, gpu: rtx-5070,   cpu: r5-9600x}
   - {id: D, gpu: rx-9070-xt, cpu: r7-7800x3d}
+  - {id: E, gpu: rtx-5070-ti, cpu: r7-7800x3d}
+  - {id: F, gpu: rtx-5070-ti, cpu: r7-9800x3d}
+
+# Priorytety zestawu: najpierw mocne GPU, potem CPU, który go nie ogranicza, reszta dopełnia.
+# Kolejność od najlepszego (to założenie, popraw je wg własnej oceny wydajności).
+priorities:
+  gpu: [rtx-5070-ti, rx-9070-xt, rx-9070, rtx-5070, rtx-5060-ti-16]
+  cpu: [r7-9800x3d, r7-7800x3d, r5-9600x, r5-7500f]

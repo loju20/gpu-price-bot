@@ -7,7 +7,8 @@ from urllib.parse import urlsplit
 
 import yaml
 
-SLOTS = ("gpu", "cpu", "mb", "ram", "ssd", "psu", "cooler", "case")
+# Kolejność logiczna: najpierw rdzeń (GPU, CPU), potem platforma, zasilanie i chłodzenie, na końcu SSD i obudowa
+SLOTS = ("gpu", "cpu", "mb", "ram", "psu", "cooler", "ssd", "case")
 MODEL_SLOTS = ("gpu", "cpu")
 SPEC_SLOTS = tuple(s for s in SLOTS if s not in MODEL_SLOTS)
 
@@ -74,6 +75,7 @@ class Watchlist:
     psu_by_gpu: dict[str, int]
     psu_margin_w: int
     builds: list[Build]
+    priorities: dict[str, list[str]] = field(default_factory=dict)   # gpu/cpu: id modeli od najlepszego
 
     def model_ids(self, slot: str) -> set[str]:
         return {m.id for m in self.slots[slot].models} if slot in self.slots else set()
@@ -226,9 +228,24 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
             err.append(f"{where}: nieznany model CPU '{b['cpu']}' (znane: {', '.join(sorted(cpu_ids))})")
         builds.append(Build(bid, b["gpu"], b["cpu"]))
 
+    priorities: dict[str, list[str]] = {}
+    for slot, ids in ((s, (data.get("priorities") or {}).get(s)) for s in MODEL_SLOTS):
+        if ids is None:
+            continue
+        known = {m.id for m in slots[slot].models} if slot in slots else set()
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            err.append(f"priorities.{slot}: oczekiwano listy id modeli (od najlepszego)")
+        elif set(ids) - known or len(set(ids)) != len(ids):
+            err.append(f"priorities.{slot}: nieznane lub zdublowane id {sorted((set(ids) - known) | {i for i in ids if ids.count(i) > 1})}")
+        else:
+            priorities[slot] = ids
+    unknown_prio = set((data.get("priorities") or {})) - set(MODEL_SLOTS)
+    if unknown_prio:
+        err.append(f"priorities: dozwolone tylko {', '.join(MODEL_SLOTS)} (jest: {sorted(unknown_prio)})")
+
     if err:
         raise ConfigError([f"{source}: {e}" for e in err])
-    return Watchlist(budget, settings, slots, {k: int(v) for k, v in psu.items()}, margin, builds)
+    return Watchlist(budget, settings, slots, {k: int(v) for k, v in psu.items()}, margin, builds, priorities)
 
 
 def _check_spec(slot: str, spec: dict, err: list[str]) -> None:

@@ -19,9 +19,10 @@ def test_ram_prefers_lower_cl_within_5_percent():
     assert [(o.price_effective, o.params["cl"]) for o in r] == [(520, 30), (500, 36), (524, 32)]
 
 
-def test_ram_cheapest_wins_when_lower_cl_costs_more_than_5_percent():
-    offers = [ram(500, 36), ram(530, 30)]                     # +6%
+def test_ram_cheapest_wins_when_lower_cl_costs_more_than_15_percent():
+    offers = [ram(500, 36), ram(600, 30)]                     # +20%
     assert best(offers, WL, "ram").price_effective == 500
+    assert best([ram(500, 36), ram(570, 30)], WL, "ram").params["cl"] == 30          # +14%: niższe CL zawsze lepsze
 
 
 def test_ram_tie_on_cl_cheaper_wins():
@@ -158,3 +159,44 @@ def test_basket_uses_psu_watts_per_shop():
     y = catalog("y", mult=1.05) + [mk("y", "gpu", 3000, "rx-9070-xt")]
     b = evaluate_build(WL.builds[1], x + y, WL)
     assert b.basket.shop == "y"                   # sklep x ma tylko zasilacz 650 W, za słaby dla RX 9070 XT
+
+
+# --- priorytety i rekomendacja: dobre GPU > CPU > reszta ------------------------------------------------------
+def full_market():
+    offers = catalog("x")
+    offers += [mk("x", "gpu", 2900, "rx-9070-xt"), mk("x", "gpu", 5200, "rtx-5070-ti"),
+               mk("x", "cpu", 1300, "r7-7800x3d"), mk("x", "cpu", 1700, "r7-9800x3d")]
+    return offers
+
+
+def test_builds_sorted_gpu_first_then_cpu():
+    from gpubot.builds import sort_builds
+    res = evaluate_all(full_market(), WL)
+    order = [r.id for r in sort_builds(res, WL)]
+    assert order[:2] == ["F", "E"]                  # RTX 5070 Ti ma pierwszeństwo, w obrębie GPU lepszy CPU (9800X3D)
+    assert order.index("B") < order.index("A") < order.index("C")      # 9070 XT > 9070 > 5070
+
+
+def test_recommend_picks_strongest_gpu_that_fits_budget(monkeypatch):
+    from gpubot.builds import recommend
+    offers = full_market()
+    monkeypatch.setattr(WL, "budget_pln", 9000)
+    res = evaluate_all(offers, WL)
+    rec = recommend(res, WL)
+    assert rec["in_budget"] in ("E", "F")           # 5070 Ti mieści się w 9000 zł
+    monkeypatch.setattr(WL, "budget_pln", 6500)
+    rec2 = recommend(evaluate_all(offers, WL), WL)
+    assert rec2["in_budget"] == "B"                 # 5070 Ti poza budżetem -> najlepsze GPU, które się mieści (9070 XT + 9600X)
+
+
+def test_recommend_when_nothing_fits_reports_closest_and_overshoot(monkeypatch):
+    from gpubot.builds import recommend
+    monkeypatch.setattr(WL, "budget_pln", 1000)
+    rec = recommend(evaluate_all(full_market(), WL), WL)
+    assert rec["in_budget"] is None and rec["closest"] == "A" and rec["closest_over_by"] > 0
+
+
+def test_recommend_ignores_incomplete_and_incompatible():
+    from gpubot.builds import recommend
+    rec = recommend(evaluate_all([o for o in catalog("x") if o.slot != "case"], WL), WL)
+    assert rec == {"in_budget": None, "closest": None, "closest_over_by": None}

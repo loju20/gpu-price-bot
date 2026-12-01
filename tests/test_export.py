@@ -29,7 +29,7 @@ def test_export_structure_and_values(tmp_path):
     assert {"builds", "slots", "review", "status", "disabled_shops", "coupons", "budget"} <= set(d)
     a = next(b for b in d["builds"] if b["id"] == "A")
     assert a["complete"] and a["total"] == 5720 and a["budget_diff"] == 2280 and a["basket"]["shop"] == "y"
-    assert [s["slot"] for s in d["slots"]] == ["gpu", "cpu", "mb", "ram", "ssd", "psu", "cooler", "case"]
+    assert [s["slot"] for s in d["slots"]] == ["gpu", "cpu", "mb", "ram", "psu", "cooler", "ssd", "case"]
     ram = next(s for s in d["slots"] if s["slot"] == "ram")["groups"][0]
     assert ram["offers"][0]["price_effective"] == 500 and ram["offers"][0]["cl"] == 30
     assert len(d["review"]) == 1 and d["review"][0]["url"] == "https://x/review"
@@ -39,7 +39,7 @@ def test_export_structure_and_values(tmp_path):
 
 def test_export_has_history_series(tmp_path):
     d = export.build_data(seeded(), WL, SHOPS, NOW)
-    gpu = next(s for s in d["slots"] if s["slot"] == "gpu")["groups"][0]
+    gpu = next(g for g in next(s for s in d["slots"] if s["slot"] == "gpu")["groups"] if g["key"] == "rx-9070")
     assert len(gpu["history"]) == 2 and gpu["history"][0]["d"] == "2026-11-25"
 
 
@@ -47,3 +47,16 @@ def test_export_contains_no_webhook(tmp_path, monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.com/api/webhooks/1/secret-token")
     p = export.export(seeded(), WL, SHOPS, NOW, tmp_path / "d.json")
     assert "secret-token" not in p.read_text(encoding="utf-8")
+
+
+def test_export_priorities_recommendation_and_requirements():
+    d = export.build_data(seeded(), WL, SHOPS, NOW)
+    gpus = next(s for s in d['slots'] if s['slot'] == 'gpu')['groups']
+    assert [g['key'] for g in gpus][:2] == ['rtx-5070-ti', 'rx-9070-xt']          # najmocniejsze GPU na początku
+    ids = [b['id'] for b in d['builds']]
+    assert ids.index('F') < ids.index('B') < ids.index('A')                          # warianty od najmocniejszego GPU/CPU
+    assert d['recommendation']['in_budget'] == 'A' and d['recommendation']['closest'] == 'A'     # jedyny kompletny wariant w danych testowych
+    assert sum(b['recommended'] for b in d['builds']) == 1
+    ram = next(s for s in d['slots'] if s['slot'] == 'ram')
+    assert '32 GB' in ram['requirements'] and 'DDR5' in ram['requirements'] and 'Im niższe CL' in ram['requirements']
+    assert all(s['requirements'] for s in d['slots'])

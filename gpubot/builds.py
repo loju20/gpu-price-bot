@@ -37,6 +37,35 @@ class BuildResult:
     basket_diff: float | None = None
 
 
+def tier(wl: Watchlist, slot: str, model_id: str) -> int:
+    """Pozycja modelu w priorytetach (0 = najlepszy). Modele spoza listy lądują na końcu."""
+    order = wl.priorities.get(slot, [])
+    return order.index(model_id) if model_id in order else len(order)
+
+
+def sort_builds(results: list["BuildResult"], wl: Watchlist) -> list["BuildResult"]:
+    """Najpierw najmocniejsze GPU, potem najmocniejszy CPU, potem tańszy zestaw."""
+    return sorted(results, key=lambda r: (tier(wl, "gpu", r.gpu), tier(wl, "cpu", r.cpu), r.total))
+
+
+def cost(r: "BuildResult") -> float:
+    """Koszt do porównań z budżetem: tańsza z dwóch metod (suma części albo koszyk w jednym sklepie)."""
+    return min(r.total, r.basket.total) if r.basket else r.total
+
+
+def recommend(results: list["BuildResult"], wl: Watchlist) -> dict:
+    """Rekomendacja w duchu 'dobre GPU > CPU niebędący wąskim gardłem > reszta dopełnia'.
+
+    in_budget: najlepszy (GPU, potem CPU, potem cena) zestaw kompletny, poprawny i mieszczący się w budżecie.
+    closest: najtańszy kompletny i poprawny zestaw (do pokazania, ile brakuje, gdy nic się nie mieści)."""
+    ok = [r for r in results if r.complete and not r.errors]
+    fits = [r for r in ok if cost(r) <= wl.budget_pln]
+    best_fit = min(fits, key=lambda r: (tier(wl, "gpu", r.gpu), tier(wl, "cpu", r.cpu), cost(r)), default=None)
+    closest = min(ok, key=cost, default=None)
+    return {"in_budget": best_fit.id if best_fit else None, "closest": closest.id if closest else None,
+            "closest_over_by": round(cost(closest) - wl.budget_pln, 2) if closest and cost(closest) > wl.budget_pln else None}
+
+
 def psu_min_watts(wl: Watchlist, gpu_id: str) -> int:
     return max(wl.psu_by_gpu[gpu_id] + wl.psu_margin_w, wl.slots["psu"].spec["min_watts"])
 

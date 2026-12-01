@@ -4,6 +4,12 @@ Darmowy bot, który pilnuje cen **całego zestawu do komputera gamingowego 1440p
 Zapisuje historię cen w SQLite, wysyła alerty na Discorda, liczy koszt gotowych wariantów zestawu i publikuje dashboard na GitHub Pages.
 Wszystko działa za darmo: Python, GitHub Actions i GitHub Pages w publicznym repo.
 
+## Zasada zestawu
+
+Najpierw **mocne GPU**, potem **procesor, który go nie ogranicza**, a pozostałe części mają je dopełniać. Kolejność modeli od najlepszego jest w `watchlist.yml` (`priorities`, do Twojej edycji).
+Bot proponuje „rekomendowany” wariant: najmocniejsze GPU (potem CPU), które mieści się w budżecie; gdy nic się nie mieści, pokazuje najbliższy i ile brakuje.
+RAM to zawsze **32 GB DDR5 (2×16 GB)**; realnie będzie CL36, ale jeśli jest niższe CL w cenie do +15% (`ram_cl_prefer_pct`), bot wybiera niższe CL.
+
 ## Co śledzi
 
 | Slot | Tryb | Wymagania (domyślnie, do zmiany w `watchlist.yml`) |
@@ -35,6 +41,8 @@ Oferty, którym brakuje danych (np. brak CL w tytule), trafiają do zakładki **
 
 Per model lub slot: nowe historyczne minimum, spadek ≥ 5% względem mediany 7 dni, cena poniżej Twojego progu (`max_price` przy modelu, `alert_below` przy slocie).
 Codzienne podsumowanie (pierwszy przebieg po 7:00 czasu polskiego): tabela wariantów A–D (koszt, czy mieści się w budżecie, różnica w zł, koszyk w jednym sklepie), największe zmiany cen, liczba ofert do weryfikacji i problemy ze sklepami.
+
+**Warianty:** A–F (od RX 9070 + Ryzen 5 9600X do RTX 5070 Ti + Ryzen 7 9800X3D), na dashboardzie od najmocniejszego GPU.
 
 **Dwa koszty zestawu:** „suma najtańszych części” (dostawa przy każdej części) oraz „koszyk w jednym sklepie” (najtańszy sklep mający wszystkie części, dostawa raz, progi darmowej dostawy z `free_shipping_from` w `shops.yml`).
 

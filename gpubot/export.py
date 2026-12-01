@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import db
-from .builds import evaluate_all
+from .builds import cost, evaluate_all, recommend, sort_builds, tier
 from .config import SLOTS, Shops, Watchlist
 from .ranking import rank
 
@@ -23,6 +23,33 @@ def offer_json(o) -> dict:
     }
 
 
+def requirements(wl: Watchlist, slot: str) -> str:
+    """Czytelny opis wymagań slotu (pokazywany na dashboardzie)."""
+    cfg = wl.slots[slot]
+    sp = cfg.spec
+    cap = f", limit ceny {cfg.max_price:g} zł" if cfg.max_price else ""
+    if slot == "gpu":
+        return "Dokładne modele, od najmocniejszego: " + ", ".join(m.name for m in sorted(cfg.models, key=lambda m: tier(wl, "gpu", m.id)))
+    if slot == "cpu":
+        return "Dokładne modele, od najmocniejszego (CPU ma nie ograniczać GPU); wersja tray dozwolona: " + ", ".join(
+            m.name for m in sorted(cfg.models, key=lambda m: tier(wl, "cpu", m.id)))
+    if slot == "mb":
+        return f"AM5, {'/'.join(sp['chipsets'])}, DDR5, {'/'.join(sp['form_factors'])}{cap}"
+    if slot == "ram":
+        return (f"{sp['total_gb']} GB ({sp['modules']}×{sp['total_gb'] // sp['modules']} GB) {sp['type']}, {'/'.join(map(str, sp['speeds_mts']))} MT/s, "
+                f"CL{sp['cl_min']}–CL{sp['cl_max']}, EXPO. Im niższe CL, tym lepiej (wybieramy je do +{wl.settings['ram_cl_prefer_pct']}% ceny)")
+    if slot == "ssd":
+        return f"{sp['capacity_tb']} TB M.2 NVMe PCIe Gen{sp['pcie_gen']}, odczyt ≥ {sp['min_read_mbs']} MB/s, bez QLC bez cache DRAM{cap}"
+    if slot == "psu":
+        return (f"ATX {sp['atx']}, 80 PLUS {sp['min_efficiency'].capitalize()}+, modularny, moc dobrana do GPU (min. {sp['min_watts']} W); "
+                f"przy cenie do +{sp.get('prefer_within_pct', 10)}% wybieramy ≥ {sp.get('prefer_watts')} W; tylko zaufane marki{cap}")
+    if slot == "cooler":
+        return f"Wieżowe powietrzne {'/'.join(map(str, sp['fan_mm']))} mm, AM5, TDP ≥ {sp['min_tdp_w']} W{cap}"
+    if slot == "case":
+        return f"Standard ATX (mid tower), karta do ≥ {sp['min_gpu_length_mm']} mm, siatka z przodu i min. {sp['min_fans']} wentylatory (brak danych = ostrzeżenie){cap}"
+    return ""
+
+
 def history(conn, key: str, now: datetime, days: int = 90) -> list[dict]:
     since = db.iso(now - timedelta(days=days))
     rows = conn.execute(
@@ -37,9 +64,13 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
     ok = [o for o in offers if o.match_status == "ok"]
     results = evaluate_all(ok, wl, shops.shops)
 
+    rec = recommend(results, wl)
+    names = {m.id: m.name for s in ("gpu", "cpu") for m in wl.slots[s].models}
     builds = []
-    for r in results:
+    for r in sort_builds(results, wl):
         builds.append({
+            "gpu_label": names[r.gpu], "cpu_label": names[r.cpu], "cost": cost(r),
+            "recommended": r.id == (rec["in_budget"] or rec["closest"]),
             "id": r.id, "gpu": r.gpu, "cpu": r.cpu, "total": r.total, "complete": r.complete, "missing": r.missing,
             "budget": r.budget_pln, "budget_diff": r.budget_diff, "within_budget": r.within_budget,
             "min_psu_watts": r.min_psu_watts, "errors": r.errors, "warnings": r.warnings,
@@ -53,13 +84,13 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
         cfg = wl.slots[slot]
         groups = []
         if cfg.mode == "model":
-            for m in cfg.models:
+            for m in sorted(cfg.models, key=lambda m: tier(wl, slot, m.id)):
                 groups.append({"key": m.id, "label": m.name, "offers": [offer_json(o) for o in rank(ok, wl, slot, model_id=m.id)[:15]],
                                "history": history(conn, m.id, now), "threshold": m.max_price})
         else:
             groups.append({"key": slot, "label": slot, "offers": [offer_json(o) for o in rank(ok, wl, slot)[:15]],
                            "history": history(conn, slot, now), "threshold": cfg.alert_below})
-        slots.append({"slot": slot, "mode": cfg.mode, "max_price": cfg.max_price, "groups": groups})
+        slots.append({"slot": slot, "mode": cfg.mode, "max_price": cfg.max_price, "groups": groups, "requirements": requirements(wl, slot)})
 
     last_ts = conn.execute("SELECT MAX(ts) FROM runs").fetchone()[0]
     status = []
@@ -73,7 +104,7 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
         "SELECT shop, slot, model_id, code, title, url, percent, amount, min_order, valid_until FROM coupons "
         "WHERE ts >= ? ORDER BY ts DESC LIMIT 50", (db.iso(now - timedelta(days=3)),))]
     return {
-        "generated_at": db.iso(now), "last_run": last_ts, "budget": wl.budget_pln,
+        "generated_at": db.iso(now), "last_run": last_ts, "budget": wl.budget_pln, "recommendation": rec,
         "builds": builds, "slots": slots, "review": review, "status": status, "disabled_shops": disabled, "coupons": coupons,
     }
 

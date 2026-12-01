@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from . import db, discord
-from .builds import BuildResult
+from .builds import BuildResult, cost, recommend, sort_builds
 from .config import SLOTS, Shops, Watchlist
 from .models import Offer
 from .ranking import best
@@ -142,6 +142,8 @@ def movers(conn, wl: Watchlist, offers: list[Offer], now: datetime, ts: str) -> 
 
 def summary_embeds(conn, wl: Watchlist, offers: list[Offer], builds: list[BuildResult], now: datetime, ts: str,
                    problems: list[str] | None = None) -> list[dict]:
+    rec = recommend(builds, wl)
+    builds = sort_builds(builds, wl)
     lines = [f"{'Wariant':<8}{'Suma części':>12} {'Do 8000':>11}  {'Koszyk 1 sklep':>16}"]
     for r in builds:
         if r.budget_diff is None:
@@ -151,6 +153,11 @@ def summary_embeds(conn, wl: Watchlist, offers: list[Offer], builds: list[BuildR
         basket = f"{zl(r.basket.total)} ({r.basket.shop})" if r.basket else "-"
         lines.append(f"{r.id:<8}{zl(r.total):>12} {diff:>11}  {basket:>16}")
     desc = "```\n" + "\n".join(lines) + "\n```"
+    pick = rec["in_budget"] or rec["closest"]
+    if rec["in_budget"]:
+        desc += f"\n**Rekomendacja: wariant {rec['in_budget']}** (najmocniejsze GPU, które mieści się w budżecie)."
+    elif pick:
+        desc += f"\n**Nic nie mieści się w budżecie.** Najbliżej: wariant {pick}, brakuje {zl(rec['closest_over_by'])}."
     desc += f"\nBudżet: **{zl(wl.budget_pln)}**. „+” = mieści się w budżecie, „-” = brakuje. Suma części liczy dostawę przy każdej części; koszyk w jednym sklepie liczy ją raz."
     embeds = [{"title": "Podsumowanie dzienne: koszt zestawów", "description": desc[:3800], "color": 0x3498DB}]
     for r in builds:

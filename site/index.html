@@ -7,24 +7,30 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>Ceny zestawu gaming 1440p <small>AM5 · DDR5</small></h1>
-    <p id="meta" class="muted">Ładowanie danych…</p>
-    <nav id="tabs">
-      <button data-tab="builds" class="active">Zestawy</button>
-      <button data-tab="parts">Części</button>
-      <button data-tab="review">Do weryfikacji</button>
-      <button data-tab="shops">Sklepy</button>
-    </nav>
+  <header class="top">
+    <div class="wrap">
+      <div class="title">
+        <h1>Zestaw gaming 1440p</h1>
+        <span class="chip">AM5 · 32 GB DDR5</span>
+      </div>
+      <p id="meta" class="muted">Ładowanie danych…</p>
+      <nav id="tabs" role="tablist">
+        <button data-tab="builds" class="active" role="tab">Zestawy</button>
+        <button data-tab="parts" role="tab">Części</button>
+        <button data-tab="review" role="tab">Do weryfikacji <span id="review-count" class="count"></span></button>
+        <button data-tab="shops" role="tab">Sklepy</button>
+      </nav>
+    </div>
   </header>
-  <main>
+  <main class="wrap">
     <section id="tab-builds"></section>
     <section id="tab-parts" hidden></section>
     <section id="tab-review" hidden></section>
     <section id="tab-shops" hidden></section>
   </main>
-  <footer class="muted">
-    Dane z publicznych stron sklepów (z poszanowaniem robots.txt). Ceny mogą się różnić od aktualnych w sklepie, zawsze sprawdź przed zakupem.
+  <footer class="wrap muted">
+    Zasada zestawu: najpierw mocne GPU, potem procesor, który go nie ogranicza, a pozostałe części mają je dopełniać (RAM: 32 GB DDR5, im niższe CL, tym lepiej).
+    Dane z publicznych stron sklepów (z poszanowaniem robots.txt); ceny mogą się różnić od aktualnych, zawsze sprawdź przed zakupem.
     Kody z Pepper.pl są niezweryfikowane i nie obniżają ceny w tabelach. Projekt hobbystyczny, niekomercyjny.
   </footer>
   <script src="app.js"></script>
