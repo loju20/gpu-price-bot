@@ -148,6 +148,29 @@ def pick_candidates(slot: str, items: list[Listed], wl: Watchlist, per_model: in
     return matched[:per_slot]
 
 
+def sanity_filter(sk_offers: list[Offer], direct_offers: list[Offer], ratio: float = 0.75, min_direct: int = 3, log=print) -> list[Offer]:
+    """Odrzuca ceny ze Skąpca podejrzanie niskie względem cen z bezpośrednio pobranych sklepów (ta sama grupa: model albo slot).
+
+    Porównywarki mają czasem błędne lub nieaktualne ceny (np. RAM za 752 zł zamiast około 2200 zł). Gdy mamy co najmniej
+    min_direct własnych ofert w grupie, oferta ze Skąpca tańsza niż ratio x mediana z nich jest pomijana."""
+    import statistics
+
+    groups: dict[str, list[float]] = {}
+    for o in direct_offers:
+        if o.match_status == "ok" and o.in_stock and o.price_effective is not None and o.source != "skapiec":
+            groups.setdefault(o.group_key, []).append(o.price_effective)
+    kept: list[Offer] = []
+    for o in sk_offers:
+        ref = groups.get(o.group_key, [])
+        if len(ref) >= min_direct:
+            med = statistics.median(ref)
+            if o.price_effective < ratio * med:
+                log(f"  Skąpiec: odrzucona cena {o.price_effective:.0f} zł ({o.shop}, {o.title[:40]}): poniżej {ratio:.0%} mediany {med:.0f} zł z własnych ofert")
+                continue
+        kept.append(o)
+    return kept
+
+
 def fetch_offers(fetcher, wl: Watchlist, ts: str, skip_shops: set[str], max_comp_pages: int = 40, log=print) -> tuple[list[Offer], dict[str, int]]:
     """Oferty dużych sklepów spoza skip_shops (tych, które bot pobrał bezpośrednio). Zwraca też liczbę ofert per slot."""
     from .scrapers.fetch import FetchError

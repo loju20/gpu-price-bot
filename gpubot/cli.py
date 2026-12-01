@@ -66,6 +66,7 @@ def cmd_run(argv: list[str]) -> int:
 
         direct = {s.shop for s in res.stats if s.status in ("ok", "partial")}
         sk_offers, sk_counts = skapiec.fetch_offers(fetcher, wl, ts, direct, shops.skapiec["max_comp_pages"])
+        sk_offers = skapiec.sanity_filter(sk_offers, res.offers)
         res.offers.extend(sk_offers)
         for slot, n in sk_counts.items():
             res.stats.append(runner.RunStat("Skąpiec", slot, "ok", 0, n, n, 0))

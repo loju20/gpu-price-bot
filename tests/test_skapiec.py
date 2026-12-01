@@ -92,3 +92,17 @@ def test_suspiciously_low_price_vs_median_is_skipped():
 
     offers, _ = skapiec.fetch_offers(F(), WL, "ts", set(), 2, log=lambda s: None)
     assert offers and not any(o.shop.startswith("Amazon") for o in offers)
+
+
+def test_sanity_filter_drops_prices_far_below_direct_median():
+    from tests.helpers import mk
+    direct = [mk(s, "ram", p, params={"cl": 30}, url=f"https://{s}/ram") for s, p in (("al.to", 2600), ("Neonet", 2700), ("Morele", 2800), ("x", 2900))]
+    bogus = mk("Amazon.pl (Skąpiec)", "ram", 752, url="https://sk/1")
+    fine = mk("Media Expert (Skąpiec)", "ram", 2249, url="https://sk/2")
+    bogus.source = fine.source = "skapiec"
+    out = skapiec.sanity_filter([bogus, fine], direct, log=lambda s: None)
+    assert out == [fine]
+    # za mało własnych ofert w grupie: nie oceniamy (zostawiamy), bo nie ma punktu odniesienia
+    assert skapiec.sanity_filter([bogus], direct[:2], log=lambda s: None) == [bogus]
+    # oferty ze Skąpca nie liczą się do własnej mediany
+    assert skapiec.sanity_filter([bogus], [fine, fine, fine], log=lambda s: None) == [bogus]
