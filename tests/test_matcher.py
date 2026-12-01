@@ -258,3 +258,23 @@ def test_case_no_data_goes_to_review():
     r = ev("case", "Obudowa MSI MAG FORGE 320R AIRFLOW")
     assert r.status == REVIEW
     assert {"klasa wieży (mid tower)", "liczba wentylatorów", "max długość GPU"} <= set(r.missing)
+
+
+# --- parametry ze stron produktów (tekst po nagłówku "Specyfikacja") --------------------------------------------
+def test_case_from_real_spec_text_middle_tower_with_itx_support():
+    spec = ("Specyfikacja|Typ obudowy|Middle Tower|Standard płyty głównej|ATX|m-ATX|Mini-ITX|"
+            "Maksymalna długość karty graficznej|370 mm|Maksymalna liczba wentylatorów|8|"
+            "Opcje montażu wentylatorów|1 x 120 mm (tył) - chłodnica|Liczba zainstalowanych wentylatorów|4")
+    r = ev("case", "NZXT H5 FLOW RGB (2024) Black", spec)
+    assert r.status == OK and r.params["fans"] == 4 and r.params["gpu_len_mm"] == 370 and r.params["tower"] == "mid"
+
+
+def test_cooler_type_decided_by_title_not_by_page_noise():
+    noise = "Inni oglądali|Chłodzenie wodne Arctic Liquid Freezer III 360|TDP 300 W AM5"
+    r = ev("cooler", "MSI MAG CoreFrozr AA13 120mm", noise)
+    assert r.status == OK and r.params["tdp_w"] == 300
+    assert ev("cooler", "Chłodzenie wodne Arctic Liquid Freezer III 360 AM5", "TDP 300 W").status == REJECTED
+
+
+def test_cooler_tdp_with_words_between():
+    assert ev("cooler", "DeepCool AK620 AM5", "Maksymalny TDP procesora: 260 W").params["tdp_w"] == 260

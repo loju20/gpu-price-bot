@@ -168,8 +168,11 @@ def _mb(t: str, spec: dict) -> MatchResult:
     return _finish("mb", p, v, miss)
 
 
-def _cooler(t: str, spec: dict) -> MatchResult:
+def _cooler(t: str, spec: dict, title_n: str = "") -> MatchResult:
     p = parse_cooler(t)
+    if title_n:   # typ chłodzenia oceniamy po tytule: opis strony zawiera szum (polecane produkty)
+        tp = parse_cooler(title_n)
+        p["aio"], p["low_profile"], p["not_cooler"] = tp["aio"], tp["low_profile"], tp["not_cooler"]
     v: list[str] = []
     miss: list[str] = []
     if p["not_cooler"]:
@@ -228,4 +231,6 @@ def evaluate(slot: str, title: str, wl: Watchlist, extra: str = "") -> MatchResu
     full = norm(f"{title} {extra}") if extra else title_n
     if slot in ("gpu", "cpu"):
         return _model_slot(slot, full, wl)
+    if slot == "cooler":
+        return _cooler(full, wl.slots[slot].spec, title_n)
     return _SPEC_EVAL[slot](full, wl.slots[slot].spec)

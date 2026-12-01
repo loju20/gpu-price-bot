@@ -126,7 +126,7 @@ def parse_cooler(t: str) -> dict:
     m = re.search(r"\b(80|92|120|140|200)\s?mm\b", t, I)
     if m:
         d["fan_mm"] = int(m[1])
-    m = re.search(r"\btdp\s*:?\s*(\d{3})\s?w?\b|\b(\d{3})\s?w\s?tdp\b|\b(\d{3})\s?w\b", t, I)
+    m = re.search(r"\btdp[^0-9]{0,40}(\d{3})\s?w?\b|\b(\d{3})\s?w\s?tdp\b|\b(\d{3})\s?w\b", t, I)
     if m:
         d["tdp_w"] = int(next(g for g in m.groups() if g))
     return d
@@ -135,14 +135,15 @@ def parse_cooler(t: str) -> dict:
 def parse_case(t: str) -> dict:
     d: dict = {}
     d["not_case"] = bool(re.search(r"podwodn|do dysk|na dysk|dysku|kieszen|enclosure|\bnas\b|do telefon|do laptop|do konsol", t, I))
-    if re.search(r"mini[- ]?tower|micro[- ]?tower|\bitx\b|\bsff\b|\bcube\b|full[- ]?tower|big[- ]?tower|\bhtpc\b", t, I):
+    if re.search(r"\b(mid|midi|middle)[- ]?tower\b|srednia wieza|\bmidi\b", t, I):
+        d["tower"] = "mid"        # np. "Typ obudowy: Middle Tower" (nawet gdy obsługuje płyty Mini-ITX)
+    elif re.search(r"mini[- ]?tower|micro[- ]?tower|\bitx\b|\bsff\b|\bcube\b|full[- ]?tower|big[- ]?tower|\bhtpc\b", t, I):
         d["tower"] = "other"
-    elif re.search(r"\b(mid|midi)[- ]?tower\b|srednia wieza|\bmidi\b", t, I):
-        d["tower"] = "mid"
     stripped = re.sub(r"micro[- ]?atx|\bm-?atx\b|\be-?atx\b", "", t, flags=I)
     d["atx"] = bool(re.search(r"\batx\b", stripped, I))
-    d["mesh"] = bool(re.search(r"mesh|siatk|airflow|perforowan", t, I))
-    m = re.search(r"\b(\d)\s?x\s?(?:wentylator\w*|fan\w*|\d{2,3}\s?mm)", t, I) or re.search(r"\b(\d)\s?(?:wentylator\w*|fans?)\b", t, I)
+    d["mesh"] = bool(re.search(r"mesh|siatk|airflow|perforowan|\bflow\b", t, I))
+    m = (re.search(r"zainstalowan\w+\s+wentylator\w*\W{0,3}(\d)\b", t, I) or re.search(r"\b(\d)\s?x\s?(?:wentylator\w*|fan\w*)", t, I)
+         or re.search(r"\b(\d)\s?(?:wentylator\w*|fans?)\b", t, I))
     if m:
         d["fans"] = int(m[1])
     m = re.search(r"(?:gpu|vga|kart\w*\s*graficzn\w*)[^0-9]{0,40}(\d{3})\s?mm", t, I)

@@ -41,7 +41,16 @@ def extract_spec_text(tree: LexborHTMLParser, limit: int = 5000) -> str:
             dd = dd.next
         if dd is not None and dt.text(strip=True):
             rows.append(f"{dt.text(strip=True)}: {dd.text(strip=True)}")
-    return " | ".join(rows)[:limit]
+    text = " | ".join(rows)[:limit]
+    if len(text) < 80:
+        # sklepy renderujące parametry w <div>: bierzemy tekst po nagłówku "Specyfikacja"
+        body = tree.body.text(separator="|", strip=True) if tree.body is not None else ""
+        i = body.find("|Specyfikacja|")
+        if i < 0:
+            i = body.find("Specyfikacja")
+        if i >= 0:
+            text = body[i + 1: i + 1 + limit]
+    return text
 
 
 def parse_product_page(html: str) -> ProductInfo:
