@@ -54,6 +54,12 @@ def cmd_run(argv: list[str]) -> int:
         print(f"Uzupełnienie parametrów ze stron produktów: zmieniono status {runner.enrich_review(fetcher, res.offers, wl, a.spec_enrich)} ofert")
     if not a.no_enrich:
         print(f"Strony produktów (zwycięzcy): {runner.enrich(fetcher, res.offers, wl)}")
+    coupons = []
+    if not a.no_pepper:
+        from . import pepper
+
+        coupons = pepper.fetch_coupons(fetcher, wl)
+        print(f"Pepper.pl: {len(coupons)} kodów (niezweryfikowane), dopasowano do ofert: {pepper.attach(res.offers, coupons)}")
     print("\n" + report.stats_table(res.stats))
     print("\nNajtańsze oferty:\n" + report.best_table(res.offers, wl))
     builds = evaluate_all(res.offers, wl, shops.shops)

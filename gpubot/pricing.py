@@ -1,14 +1,14 @@
 """Ceny: najlepsza cena, price_effective, podejrzane promocje."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from .models import Offer
 
 
 def _today(today: date | str | None) -> date:
     if today is None:
-        return datetime.utcnow().date()
+        return datetime.now(timezone.utc).replace(tzinfo=None).date()
     return date.fromisoformat(today) if isinstance(today, str) else today
 
 

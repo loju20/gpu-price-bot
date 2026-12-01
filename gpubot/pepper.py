@@ -5,7 +5,7 @@ import html
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
 
 from .config import SLOTS, Watchlist
@@ -104,7 +104,7 @@ def _valid_until(text: str, today: date) -> str | None:
 
 
 def parse_feed(xml_text: str, wl: Watchlist, today: date | None = None) -> list[Coupon]:
-    today = today or datetime.utcnow().date()
+    today = today or datetime.now(timezone.utc).replace(tzinfo=None).date()
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError:

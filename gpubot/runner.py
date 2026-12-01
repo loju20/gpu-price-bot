@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 
 from . import db
 from .builds import BuildResult, evaluate_all, psu_min_watts
@@ -176,7 +176,7 @@ def save_run(conn, ts: str, result: ScrapeResult, wl: Watchlist) -> int:
 
 
 def now_ts() -> tuple[datetime, str]:
-    n = datetime.utcnow().replace(microsecond=0)
+    n = datetime.now(timezone.utc).replace(tzinfo=None).replace(microsecond=0)
     return n, db.iso(n)
 
 

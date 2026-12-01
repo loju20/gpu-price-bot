@@ -87,3 +87,40 @@ def test_no_control_characters_in_sources():
         if any(ord(c) < 32 and c not in "\n\r\t" for c in text) or chr(0xfffd) in text:
             bad.append(p.name)
     assert not bad, bad
+
+
+def test_cmd_run_end_to_end_with_fake_network(tmp_path, monkeypatch, capsys):
+    """Całe polecenie `gpubot run` (scrape, Pepper, baza, alerty, eksport) na atrapie sieci."""
+    from gpubot import cli
+    from gpubot.scrapers.fetch import FetchError
+
+    xkom = "https://www.x-kom.pl/g-5/c/3402-pamieci-ram-ddr5.html"
+    feed = ('<?xml version="1.0"?><rss xmlns:pepper="http://www.pepper.com/rss" version="2.0"><channel><item><pepper:merchant name="x-kom"/>'
+            '<title><![CDATA[Pamięć RAM DDR5 kod RAMTEST5 -5%]]></title><description>kod RAMTEST5</description>'
+            "<link>https://www.pepper.pl/promocje/1</link></item></channel></rss>")
+    pages = {xkom: (FX / "x_kom_ram.html").read_text(encoding="utf-8")}
+    pages.update({u: feed for u in ("https://www.pepper.pl/rss/nowe", "https://www.pepper.pl/rss/kupony")})
+
+    class Net(FakeFetcher):
+        def get(self, url):
+            if url not in self.pages:
+                raise FetchError("brak w atrapie")
+            self.calls.append(url)
+            return self.pages[url]
+
+    monkeypatch.setattr(cli, "make_fetcher", lambda shops: Net(pages))
+    monkeypatch.delenv("DISCORD_WEBHOOK_URL", raising=False)
+    monkeypatch.delenv("ALLEGRO_CLIENT_ID", raising=False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "site").mkdir()
+    for f in ("watchlist.yml", "shops.yml"):
+        (tmp_path / f).write_text((ROOT / f).read_text(encoding="utf-8"), encoding="utf-8")
+    rc = cli.cmd_run(["--db", str(tmp_path / "p.db"), "--shop", "x-kom", "--slot", "ram", "--spec-enrich", "0", "--no-allegro"])
+    out = capsys.readouterr().out
+    assert rc == 0 and "Pepper.pl: 1 kodów" in out and "Zapisano" in out and "Błąd" not in out
+    conn = db.connect(tmp_path / "p.db")
+    assert conn.execute("SELECT COUNT(*) FROM offers").fetchone()[0] > 0
+    assert conn.execute("SELECT COUNT(*) FROM coupons WHERE verified = 0").fetchone()[0] == 1
+    assert (tmp_path / "site" / "data" / "data.json").exists()
+    rc2 = cli.cmd_run(["--dry-run", "--shop", "x-kom", "--slot", "ram", "--no-allegro", "--no-pepper", "--no-enrich"])
+    assert rc2 == 0
