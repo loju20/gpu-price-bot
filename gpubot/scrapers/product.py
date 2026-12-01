@@ -24,6 +24,24 @@ class ProductInfo:
     price_with_code: float | None = None
     code_valid_until: str | None = None
     code_conditions: str | None = None
+    spec_text: str = ""
+
+
+def extract_spec_text(tree: LexborHTMLParser, limit: int = 5000) -> str:
+    """Tabela parametrów: wiersze tabel (th/td) i pary dt/dd, jako 'Nazwa: wartość'."""
+    rows: list[str] = []
+    for tr in tree.css("tr"):
+        cells = [c.text(strip=True) for c in tr.css("th, td")]
+        cells = [c for c in cells if c]
+        if 2 <= len(cells) <= 4:
+            rows.append(f"{cells[0]}: {' '.join(cells[1:])}")
+    for dt in tree.css("dt"):
+        dd = dt.next
+        while dd is not None and dd.tag != "dd":
+            dd = dd.next
+        if dd is not None and dt.text(strip=True):
+            rows.append(f"{dt.text(strip=True)}: {dd.text(strip=True)}")
+    return " | ".join(rows)[:limit]
 
 
 def parse_product_page(html: str) -> ProductInfo:
@@ -39,7 +57,10 @@ def parse_product_page(html: str) -> ProductInfo:
             info.price = to_float(off.get("price"))
             info.shipping = _shipping_from_offer(off)
         break
-    text = norm(LexborHTMLParser(html).text(separator=" ", strip=True)) if html else ""
+    tree = LexborHTMLParser(html) if html else None
+    if tree is not None:
+        info.spec_text = extract_spec_text(tree)
+    text = norm(tree.text(separator=" ", strip=True)) if tree is not None else ""
     m = OMNIBUS.search(text)
     if m:
         info.lowest_30d = to_float(m.group(1).replace(" ", ""))

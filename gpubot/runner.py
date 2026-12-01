@@ -1,6 +1,7 @@
 """Przebieg bota: pobranie listingów -> matcher -> ceny -> zwycięzcy (strona produktu) -> baza."""
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -38,8 +39,13 @@ class ScrapeResult:
     stats: list[RunStat] = field(default_factory=list)
 
 
-def item_to_offer(shop: str, slot: str, item: Item, wl: Watchlist, ts: str) -> Offer | None:
+MAX_CODE_DISCOUNT = 0.30   # zniżka z kodu > 30% to niemal na pewno błąd odczytu strony
+
+
+def item_to_offer(shop: str, slot: str, item: Item, wl: Watchlist, ts: str, category_url: str = "") -> Offer | None:
     extra = item.spec_text if item.spec_text and item.spec_text != item.title else ""
+    if slot == "ram" and re.search(r"ddr5", category_url, re.I):
+        extra = f"DDR5 {extra}"            # kategoria sklepu zawiera wyłącznie DDR5
     m = evaluate(slot, item.title, wl, extra)
     if m.status == "rejected":
         return None
@@ -86,7 +92,7 @@ def scrape_shop_slot(fetcher: Fetcher, shop: ShopConfig, slot: str, wl: Watchlis
         seen_urls.update(i.url for i in new)
         stat.items += len(new)
         for it in new:
-            o = item_to_offer(shop.name, slot, it, wl, ts)
+            o = item_to_offer(shop.name, slot, it, wl, ts, base)
             if o is None:
                 stat.rejected += 1
             else:
@@ -149,7 +155,7 @@ def enrich(fetcher: Fetcher, offers: list[Offer], wl: Watchlist, log=print) -> i
             o.shipping = info.shipping
         if info.lowest_30d is not None:
             o.lowest_30d = info.lowest_30d
-        if info.code and info.price_with_code:
+        if info.code and info.price_with_code and o.price_list * (1 - MAX_CODE_DISCOUNT) <= info.price_with_code < o.price_list:
             o.code, o.price_with_code, o.code_source = info.code, info.price_with_code, "shop"
             o.code_valid_until, o.code_conditions = info.code_valid_until, info.code_conditions
         finalize(o, wl.settings["suspicious_promo_pct"])
@@ -166,3 +172,36 @@ def save_run(conn, ts: str, result: ScrapeResult, wl: Watchlist) -> int:
 def now_ts() -> tuple[datetime, str]:
     n = datetime.utcnow().replace(microsecond=0)
     return n, db.iso(n)
+
+
+SPEC_SLOTS_ENRICH = ("mb", "ram", "ssd", "psu", "cooler", "case")
+
+
+def enrich_review(fetcher: Fetcher, offers: list[Offer], wl: Watchlist, per_slot: int = 6, log=print) -> int:
+    """Oferty 'review': pobiera stronę produktu (najtańsze per slot), dopisuje parametry z tabeli i ocenia ponownie.
+    Zwraca liczbę ofert, które po uzupełnieniu zmieniły status (ok lub rejected)."""
+    changed = 0
+    for slot in SPEC_SLOTS_ENRICH:
+        todo = sorted((o for o in offers if o.slot == slot and o.match_status == "review"), key=lambda o: o.price_list)[:per_slot]
+        for o in todo:
+            try:
+                info = parse_product_page(fetcher.get(o.url))
+            except FetchError as e:
+                log(f"  strona produktu pominięta ({o.shop}): {str(e)[:80]}")
+                continue
+            if info.in_stock is not None:
+                o.in_stock = info.in_stock
+            if info.shipping is not None:
+                o.shipping = info.shipping
+            if info.lowest_30d is not None:
+                o.lowest_30d = info.lowest_30d
+            extra = info.spec_text
+            if slot == "ram" and re.search(r"ddr5", o.url, re.I):
+                extra = f"DDR5 {extra}"
+            m = evaluate(slot, o.title, wl, extra)
+            if m.status != o.match_status:
+                changed += 1
+            o.match_status, o.params, o.reject_reason = m.status, m.params, ",".join(m.missing) or m.reason
+            finalize(o, wl.settings["suspicious_promo_pct"])
+    offers[:] = [o for o in offers if o.match_status != "rejected"]
+    return changed

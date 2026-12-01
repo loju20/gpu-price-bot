@@ -27,6 +27,7 @@ def cmd_run(argv: list[str]) -> int:
     ap.add_argument("--watchlist", default="watchlist.yml")
     ap.add_argument("--shops", default="shops.yml")
     ap.add_argument("--no-enrich", action="store_true", help="nie pobieraj stron produktów zwycięzców")
+    ap.add_argument("--spec-enrich", type=int, default=6, help="ile najtańszych ofert 'do weryfikacji' na slot uzupełnić ze strony produktu (0 = wyłącz)")
     ap.add_argument("--no-alerts", action="store_true")
     ap.add_argument("--no-pepper", action="store_true", help="pomiń kody z Pepper.pl")
     ap.add_argument("--no-allegro", action="store_true", help="pomiń Allegro (domyślnie włączone, gdy są klucze ALLEGRO_*)")
@@ -49,6 +50,8 @@ def cmd_run(argv: list[str]) -> int:
 
         extra = allegro.fetch_offers(wl, ts)
         res.offers.extend(extra)
+    if a.spec_enrich > 0 and not a.no_enrich:
+        print(f"Uzupełnienie parametrów ze stron produktów: zmieniono status {runner.enrich_review(fetcher, res.offers, wl, a.spec_enrich)} ofert")
     if not a.no_enrich:
         print(f"Strony produktów (zwycięzcy): {runner.enrich(fetcher, res.offers, wl)}")
     print("\n" + report.stats_table(res.stats))

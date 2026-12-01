@@ -5,10 +5,10 @@ import pytest
 from gpubot import runner
 from gpubot.config import ShopConfig
 from gpubot.scrapers.fetch import Blocked, Fetcher, FetchError, RobotsDisallowed
-from gpubot.scrapers.parse import money_values, parse_cards, parse_itemlist, to_float
+from gpubot.scrapers.parse import Item, money_values, parse_cards, parse_itemlist, to_float
 from gpubot.scrapers.product import parse_product_page
 from gpubot.scrapers.profiles import PROFILES, page_url, parse_listing
-from tests.helpers import WL
+from tests.helpers import WL, mk
 
 FX = Path(__file__).parent / "fixtures"
 BASES = {"x-kom": "https://www.x-kom.pl/", "al.to": "https://www.al.to/", "Neonet": "https://www.neonet.pl/",
@@ -230,3 +230,46 @@ def test_no_profile_shop_reports_error():
     cfg = shop_cfg("Nieznany", "https://x.pl/ram")
     _, st = runner.scrape_shop_slot(FakeFetcher({}), cfg, "ram", WL, "t")
     assert st.status == "error"
+
+
+# --- poprawki po przebiegu na żywo -------------------------------------------------------------------
+def test_ram_speed_without_unit_and_ddr5_from_category():
+    from gpubot.matcher import evaluate
+    r = evaluate("ram", "GOODRAM 32GB (2x16GB) 6000 CL30 Rival Charge EXPO", WL)
+    assert r.params["speed_mts"] == 6000 and r.status == "review" and "standard" in r.missing   # DDR5 nie wynika z tytułu
+    it = Item("Kingston FURY 32GB (2x16GB) 6000MT/s CL30 Beast Black EXPO", "https://x/p/1", 3355.0, True)
+    o = runner.item_to_offer("x-kom", "ram", it, WL, "t", "https://www.x-kom.pl/g-5/c/3402-pamieci-ram-ddr5.html")
+    assert o.match_status == "ok"
+    o2 = runner.item_to_offer("Morele", "ram", it, WL, "t", "https://www.morele.net/kategoria/pamieci-ram-38/")
+    assert o2.match_status == "review"          # kategoria mieszana DDR4/DDR5: bez wskazówki
+
+
+def test_implausible_code_discount_is_ignored_in_enrich(monkeypatch):
+    html = ('<script type="application/ld+json">{"@type":"Product","offers":{"price":"3000","availability":"InStock"}}</script>'
+            "<body>Dostawa od 14,99 zł. Cena z kodem DOSTAWA 149,00 zł</body>")
+    o = mk("x", "gpu", 3000, "rx-9070", url="https://x/p/1")
+    o.match_status = "ok"
+    runner.enrich(FakeFetcher({"https://x/p/1": html}), [o], WL, log=lambda s: None)
+    assert o.code is None and o.price_effective == 3000
+
+
+def test_enrich_review_fills_params_from_spec_table():
+    o = mk("x", "mb", 700, None, url="https://x/mb/1", title="ASUS PRIME B650-PLUS WIFI", match_status="review")
+    html = "<table><tr><th>Format płyty</th><td>ATX</td></tr><tr><th>Gniazdo procesora</th><td>AM5</td></tr></table>"
+    offers = [o]
+    changed = runner.enrich_review(FakeFetcher({"https://x/mb/1": html}), offers, WL, log=lambda s: None)
+    assert changed == 1 and offers[0].match_status == "ok" and offers[0].params["form"] == "ATX"
+
+
+def test_enrich_review_drops_offers_that_turn_out_wrong():
+    o = mk("x", "case", 300, None, url="https://x/c/1", title="Obudowa Test", match_status="review")
+    html = "<table><tr><th>Typ obudowy</th><td>Mini Tower</td></tr></table>"
+    offers = [o]
+    runner.enrich_review(FakeFetcher({"https://x/c/1": html}), offers, WL, log=lambda s: None)
+    assert offers == []
+
+
+def test_spec_text_extraction_tables_and_definition_lists():
+    from gpubot.scrapers.product import parse_product_page
+    info = parse_product_page("<table><tr><td>Chipset</td><td>B650</td></tr></table><dl><dt>Format</dt><dd>mATX</dd></dl>")
+    assert "Chipset: B650" in info.spec_text and "Format: mATX" in info.spec_text

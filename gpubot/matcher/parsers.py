@@ -19,7 +19,8 @@ def parse_ram(t: str) -> dict:
     m = re.search(r"\bddr\s?-?([2-5])\b", t, I)
     if m:
         d["type"] = f"DDR{m[1]}"
-    m = re.search(r"\b(\d{4,5})\s?(?:mt/s|mhz|mt)\b", t, I) or re.search(r"\bddr5[- ](\d{4,5})\b", t, I)
+    m = (re.search(r"\b(\d{4,5})\s?(?:mt/s|mhz|mt)\b", t, I) or re.search(r"\bddr5[- ](\d{4,5})\b", t, I)
+         or re.search(r"\b([4-9]\d{3})\b(?=\W+(?:\w+\W+){0,2}cl\s?-?\d{2}\b)", t, I))   # np. "6000 CL30"
     if m:
         d["speed_mts"] = int(m[1])
     m = re.search(r"\bcl\s?-?(\d{2})\b", t, I) or re.search(r"\b(\d{2})-\d{2}-\d{2}-\d{2,3}\b", t)
