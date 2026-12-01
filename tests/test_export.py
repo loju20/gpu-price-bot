@@ -54,7 +54,9 @@ def test_export_priorities_recommendation_and_requirements():
     gpus = next(s for s in d['slots'] if s['slot'] == 'gpu')['groups']
     assert [g['key'] for g in gpus][:2] == ['rtx-5070-ti', 'rx-9070-xt']          # najmocniejsze GPU na początku
     ids = [b['id'] for b in d['builds']]
-    assert ids.index('F') < ids.index('B') < ids.index('A')                          # warianty od najmocniejszego GPU/CPU
+    assert ids[0] == 'A' and d['builds'][0]['top'] == 1 and d['builds'][0]['eligible']       # jedyny kompletny wariant w danych testowych
+    assert ids.index('F') < ids.index('B')                                              # reszta (niekompletna) od najmocniejszego GPU
+    assert [b['id'] for b in d['builds'] if b['top']] == ['A'] and not any(b['eligible'] for b in d['builds'][1:])
     assert d['recommendation']['in_budget'] == 'A' and d['recommendation']['closest'] == 'A'     # jedyny kompletny wariant w danych testowych
     assert sum(b['recommended'] for b in d['builds']) == 1
     ram = next(s for s in d['slots'] if s['slot'] == 'ram')

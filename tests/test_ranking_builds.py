@@ -213,20 +213,20 @@ def test_min_price_floor_skips_suspiciously_cheap_offers(monkeypatch):
 # --- chłodzenie dobrane do procesora w wariancie -------------------------------------------------------------------
 def test_cooler_min_tdp_depends_on_cpu():
     from gpubot.builds import cooler_min_tdp
-    assert cooler_min_tdp(WL, "r5-9600x") == 150            # 65 W x 1,5 = 98 W, więc obowiązuje próg slotu 150 W
-    assert cooler_min_tdp(WL, "r7-7800x3d") == 180          # 120 W x 1,5
-    assert cooler_min_tdp(WL, "r7-9800x3d") == 180
+    assert cooler_min_tdp(WL, "r5-9600x") == 150            # 65 W x 1,3 = 85 W, więc obowiązuje próg slotu 150 W
+    assert cooler_min_tdp(WL, "r7-7800x3d") == 156          # 120 W x 1,3
+    assert cooler_min_tdp(WL, "r7-9800x3d") == 156
 
 
 def test_weak_cooler_rejected_for_x3d_but_fine_for_9600x():
     def cooler(price, tdp):
         return mk("x", "cooler", price, params={"am5": True, "tdp_w": tdp}, url=f"https://x/cool/{price}")
     base = [o for o in catalog("x") if o.slot != "cooler"] + [mk("x", "cpu", 1300, "r7-7800x3d")]
-    offers = base + [cooler(120, 160), cooler(260, 220)]
+    offers = base + [cooler(120, 150), cooler(260, 220)]
     res = {r.id: r for r in evaluate_all(offers + [mk("x", "gpu", 2900, "rx-9070-xt")], WL)}
-    assert res["A"].parts["cooler"].price_effective == 120       # 9600X: wystarcza 160 W (>= 150 W)
-    assert res["D"].parts["cooler"].price_effective == 260       # 7800X3D: wymaga >= 180 W, tańszy 160 W odpada
-    assert res["D"].min_cooler_tdp == 180 and not res["D"].errors
+    assert res["A"].parts["cooler"].price_effective == 120       # 9600X: wystarcza 150 W (próg slotu)
+    assert res["D"].parts["cooler"].price_effective == 260       # 7800X3D: wymaga >= 156 W, tańszy 150 W odpada
+    assert res["D"].min_cooler_tdp == 156 and not res["D"].errors
 
 
 def test_cooler_without_known_tdp_never_enters_ranking():

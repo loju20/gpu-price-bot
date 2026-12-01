@@ -81,3 +81,6 @@ tr.best td { background:color-mix(in srgb, var(--ok) 9%, transparent); }
 .st-ok { color:var(--ok); font-weight:600; } .st-partial { color:var(--warn); } .st-blocked, .st-error, .st-robots { color:var(--bad); font-weight:600; }
 footer { border-top:1px solid var(--line); margin-top:10px; padding-top:14px; padding-bottom:30px; line-height:1.45; }
 @media (max-width:520px) { .cards { grid-template-columns:1fr; } .hero .big { font-size:1.7rem; } }
+
+details.rest { margin-top:18px; } details.rest summary { cursor:pointer; color:var(--muted); font-weight:600; padding:8px 0; }
+details.rest .cards { margin-top:10px; opacity:.85; }

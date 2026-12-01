@@ -20,7 +20,7 @@ RAM to zawsze **32 GB DDR5 (2×16 GB)**; realnie będzie CL36, ale jeśli jest n
 | RAM | spec | 32 GB jako 2×16 GB DDR5, 6000 MT/s, CL30–CL36; EXPO mile widziane (brak etykiety w tytule nie blokuje); niższe CL wygrywa do +15% ceny |
 | SSD | spec | 1 TB, M.2 NVMe PCIe Gen4, odczyt ≥ 5000 MB/s, bez QLC bez cache |
 | Zasilacz | spec | ATX 3.1, 80 PLUS Gold+, modularny, moc dobrana do GPU, zaufane marki; jeśli 750 W kosztuje do 10% więcej, wybieramy 750 W |
-| Chłodzenie | spec | wieżowe powietrzne 120/140 mm, AM5, tylko znane marki (Thermalright, Endorfy, be quiet!, Noctua, DeepCool, Arctic...); TDP ≥ 150 W i ≥ 1,5× TDP procesora z wariantu (np. 180 W dla X3D) |
+| Chłodzenie | spec | wieżowe powietrzne 120/140 mm, AM5, tylko znane marki (Thermalright, Endorfy, be quiet!, Noctua, DeepCool, Arctic...); TDP ≥ 150 W i ≥ 1,3× TDP procesora z wariantu (np. 156 W dla X3D) |
 | Obudowa | spec | standard ATX (mid tower), tylko znane marki (Endorfy, be quiet!, Krux, Lian Li, Cougar, Fractal Design...); karta ≥ 340 mm, mesh i min. 2 wentylatory (brak danych = ostrzeżenie, sprzeczne dane = odrzucenie) |
 
 Tryb **model** = dokładna nazwa (RX 9070 ≠ RX 9070 XT, RTX 5060 Ti 16GB ≠ 8GB). Tryb **spec** = bot wybiera najtańszą ofertę spełniającą wymagania.

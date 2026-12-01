@@ -78,6 +78,18 @@ def recommend(results: list["BuildResult"], wl: Watchlist) -> dict:
             "closest_over_by": round(cost(closest) - wl.budget_pln, 2) if closest and cost(closest) > wl.budget_pln else None}
 
 
+def eligible_builds(results: list["BuildResult"], wl: Watchlist) -> list["BuildResult"]:
+    """Zestawy, które wolno proponować: kompletne, zgodne i w limicie budżetu (nigdy ponad maksimum)."""
+    return [r for r in results if r.complete and not r.errors and cost(r) <= wl.budget_pln]
+
+
+def top_builds(results: list["BuildResult"], wl: Watchlist, n: int = 5) -> list["BuildResult"]:
+    """Do n najlepszych zestawów: najpierw te w celu cenowym, potem w limicie; w obrębie: najmocniejsze GPU, CPU, niższa cena."""
+    target = target_of(wl)
+    key = lambda r: (cost(r) > target, tier(wl, "gpu", r.gpu), tier(wl, "cpu", r.cpu), cost(r))
+    return sorted(eligible_builds(results, wl), key=key)[:n]
+
+
 def psu_min_watts(wl: Watchlist, gpu_id: str) -> int:
     return max(wl.psu_by_gpu[gpu_id] + wl.psu_margin_w, wl.slots["psu"].spec["min_watts"])
 

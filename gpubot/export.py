@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import db
-from .builds import cost, evaluate_all, recommend, sort_builds, tier
+from .builds import cost, eligible_builds, evaluate_all, recommend, sort_builds, tier, top_builds
 from .config import SLOTS, Shops, Watchlist
 from .ranking import rank
 
@@ -68,10 +68,14 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
     rec = recommend(results, wl)
     names = {m.id: m.label for s in ("gpu", "cpu") for m in wl.slots[s].models}
     builds = []
-    for r in sort_builds(results, wl):
+    top = top_builds(results, wl, 5)
+    top_pos = {r.id: i + 1 for i, r in enumerate(top)}
+    ok_ids = {r.id for r in eligible_builds(results, wl)}
+    ordered = top + [r for r in sort_builds(results, wl) if r.id not in top_pos]     # najpierw do 5 najlepszych, potem reszta
+    for r in ordered:
         builds.append({
             "gpu_label": names[r.gpu], "cpu_label": names[r.cpu], "cost": cost(r),
-            "recommended": r.id == rec["pick"],
+            "recommended": r.id == rec["pick"], "eligible": r.id in ok_ids, "top": top_pos.get(r.id),
             "id": r.id, "gpu": r.gpu, "cpu": r.cpu, "total": r.total, "complete": r.complete, "missing": r.missing,
             "budget": r.budget_pln, "budget_target": rec["target"], "budget_diff": r.budget_diff, "within_budget": r.within_budget,
             "min_psu_watts": r.min_psu_watts, "min_cooler_tdp": r.min_cooler_tdp, "errors": r.errors, "warnings": r.warnings,

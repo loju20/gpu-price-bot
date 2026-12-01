@@ -75,9 +75,11 @@ function renderBuilds(d) {
       h("p", {}, "Żaden wariant nie ma jeszcze ofert dla wszystkich części. Sprawdź zakładki „Sklepy” i „Do weryfikacji”.")));
   }
 
-  root.append(h("h2", {}, "Warianty (od najmocniejszego GPU)"));
+  const topBuilds = d.builds.filter((b) => b.top);
+  const rest = d.builds.filter((b) => !b.top);
+  root.append(h("h2", {}, "Najlepsze zestawy w limicie " + zl(d.budget) + " (maks. 5, od najmocniejszego GPU)"));
   const cards = h("div", { class: "cards" });
-  for (const b of d.builds) {
+  const addCard = (b, cards) => {
     const pct = Math.min(100, Math.round((b.cost / b.budget) * 100));
     const st = b.complete ? budgetStatus(b.cost, d) : null;
     const targetPct = Math.round(((d.recommendation && d.recommendation.target ? d.recommendation.target : d.budget) / b.budget) * 100);
@@ -103,8 +105,15 @@ function renderBuilds(d) {
       SECTIONS.map((sec) => h("div", { class: "section" }, h("div", { class: "sh" }, sec.name), h("table", {}, h("tbody", {}, rows(sec.slots, sec.core))))),
       b.errors.length ? h("ul", { class: "notes errors" }, b.errors.map((e) => h("li", {}, e))) : null,
       b.warnings.length ? h("ul", { class: "notes warnings" }, [...new Set(b.warnings)].slice(0, 5).map((e) => h("li", {}, e))) : null));
-  }
+  };
+  if (topBuilds.length) topBuilds.forEach((b) => addCard(b, cards));
+  else cards.append(h("p", { class: "muted" }, "Dziś żaden kompletny zestaw nie mieści się w limicie " + zl(d.budget) + "."));
   root.append(cards);
+  if (rest.length) {
+    const more = h("div", { class: "cards" });
+    rest.forEach((b) => addCard(b, more));
+    root.append(h("details", { class: "rest" }, h("summary", {}, "Pozostałe warianty: niekompletne albo ponad limit (" + rest.length + ")"), more));
+  }
 }
 
 /* ---------- Części ---------- */

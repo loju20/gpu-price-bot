@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from . import db, discord
-from .builds import BuildResult, cost, recommend, sort_builds
+from .builds import BuildResult, cost, recommend, sort_builds, target_of, top_builds
 from .config import SLOTS, Shops, Watchlist
 from .models import Offer
 from .ranking import best
@@ -140,49 +140,108 @@ def movers(conn, wl: Watchlist, offers: list[Offer], now: datetime, ts: str) -> 
     return out
 
 
+SLOT_ICON = {"gpu": "🎮", "cpu": "🧠", "mb": "🧩", "ram": "💾", "psu": "🔌", "cooler": "❄️", "ssd": "💽", "case": "🖥️"}
+MEDALS = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"]
+GREEN, YELLOW, BLUE, GREY = 0x2ECC71, 0xF1C40F, 0x3498DB, 0x95A5A6
+
+
+def _short(title: str, n: int = 62) -> str:
+    t = title.replace("[", "(").replace("]", ")").strip()
+    return t if len(t) <= n else t[: n - 1].rstrip() + "…"
+
+
+def part_lines(r: BuildResult) -> str:
+    """Każda część w dwóch linijkach: nazwa jako link do oferty, pod spodem sklep, parametry i cena."""
+    out = []
+    for slot in SLOTS:
+        o = r.parts.get(slot)
+        if not o:
+            out.append(f"{SLOT_ICON[slot]} **{SLOT_PL[slot]}**: brak oferty")
+            continue
+        bits = [o.shop]
+        if o.params.get("cl"):
+            bits.append(f"CL{o.params['cl']}")
+        if o.params.get("watts"):
+            bits.append(f"{o.params['watts']} W")
+        if o.params.get("tdp_w"):
+            bits.append(f"TDP {o.params['tdp_w']} W")
+        if o.source == "manual":
+            bits.append("oferta ręczna")
+        out.append(f"{SLOT_ICON[slot]} **{SLOT_PL[slot]}** [{_short(o.title)}]({o.url})\n　{' · '.join(bits)} · **{zl(o.price_effective)}**")
+    return "\n".join(out)
+
+
+def build_notes(r: BuildResult) -> list[str]:
+    """Krótkie, istotne uwagi (max 3): oferta ręczna, niepotwierdzone parametry, szacowana dostawa."""
+    notes: list[str] = []
+    for slot in SLOTS:
+        o = r.parts.get(slot)
+        if not o:
+            continue
+        if o.source == "manual":
+            notes.append(f"{SLOT_PL[slot]}: oferta wpisana ręcznie (sprawdzona {o.params.get('manual_checked', '?')}), zweryfikuj cenę w sklepie")
+        elif o.params.get("unverified"):
+            notes.append(f"{SLOT_PL[slot]}: niepotwierdzone: {', '.join(o.params['unverified'])}")
+    est = [SLOT_PL[s] for s in SLOTS if r.parts.get(s) and r.parts[s].shipping_estimated]
+    if est:
+        notes.append(f"Koszt dostawy nieznany dla: {', '.join(est)} (przyjęto 0 zł)")
+    return notes[:3]
+
+
 def summary_embeds(conn, wl: Watchlist, offers: list[Offer], builds: list[BuildResult], now: datetime, ts: str,
                    problems: list[str] | None = None) -> list[dict]:
-    rec = recommend(builds, wl)
-    builds = sort_builds(builds, wl)
-    lines = [f"{'Wariant':<8}{'Suma części':>12} {'Do ' + str(int(wl.budget_pln)):>11}  {'Koszyk 1 sklep':>16}"]
-    for r in builds:
-        if r.budget_diff is None:
-            diff = "niekompletny"
-        else:
-            diff = ("+" if r.budget_diff >= 0 else "-") + zl(abs(r.budget_diff))
-        basket = f"{zl(r.basket.total)} ({r.basket.shop})" if r.basket else "-"
-        lines.append(f"{r.id:<8}{zl(r.total):>12} {diff:>11}  {basket:>16}")
-    desc = "```\n" + "\n".join(lines) + "\n```"
-    if rec["in_target"]:
-        desc += f"\n**Rekomendacja: wariant {rec['in_target']}** (najmocniejsze GPU w celu {zl(rec['target'])})."
-    elif rec["in_budget"]:
-        desc += f"\n**Rekomendacja: wariant {rec['in_budget']}** (powyżej celu {zl(rec['target'])}, ale w limicie {zl(wl.budget_pln)})."
-    elif rec["pick"]:
-        desc += f"\n**Nic nie mieści się w limicie {zl(wl.budget_pln)}.** Najbliżej: wariant {rec['pick']}, brakuje {zl(rec['closest_over_by'])}."
-    desc += f"\nCel: **{zl(rec['target'])}**, limit: **{zl(wl.budget_pln)}**. „+” = mieści się w limicie, „-” = brakuje. Suma części liczy dostawę przy każdej części; koszyk w jednym sklepie liczy ją raz."
-    embeds = [{"title": "Podsumowanie dzienne: koszt zestawów", "description": desc[:3800], "color": 0x3498DB}]
-    for r in builds:
-        parts = []
-        for slot in SLOTS:
-            o = r.parts.get(slot)
-            if o:
-                extra = f" CL{o.params['cl']}" if o.params.get("cl") else (f" {o.params['watts']} W" if o.params.get("watts") else "")
-                parts.append(f"{SLOT_PL[slot]}: {zl(o.price_effective)} {o.shop}{extra}")
-            else:
-                parts.append(f"{SLOT_PL[slot]}: brak oferty")
-        note = ("\n⚠ " + "; ".join(r.errors)) if r.errors else ""
-        embeds.append({"title": f"Wariant {r.id}: {r.gpu} + {r.cpu}", "description": "\n".join(parts) + note, "color": 0x95A5A6})
+    """Podsumowanie dzienne: tylko KOMPLETNE zestawy w limicie budżetu, max 5, każda część z linkiem do oferty."""
+    top = top_builds(builds, wl, 5)
+    names = {m.id: m.label for s in ("gpu", "cpu") for m in wl.slots[s].models}
+    target = target_of(wl)
+    local = warsaw(now)
+    if top:
+        lines = []
+        for i, r in enumerate(top):
+            c = round(cost(r))
+            state = f"✅ w celu, zostaje {zl(round(target - c))}" if c <= target else f"🟡 powyżej celu o {zl(c - target)}, w limicie"
+            lines.append(f"{MEDALS[i]} **Wariant {r.id}**: {names.get(r.gpu, r.gpu)} + {names.get(r.cpu, r.cpu)}\n　**{zl(c)}** · {state}")
+        head = (f"**Rekomendacja: wariant {top[0].id}**\nCel **{zl(target)}**, limit **{zl(wl.budget_pln)}**. Pokazuję tylko kompletne zestawy w limicie "
+                f"(maks. 5, od najmocniejszej karty graficznej).\n\n" + "\n".join(lines))
+        head_color = GREEN if cost(top[0]) <= target else YELLOW
+    else:
+        ok = [r for r in builds if r.complete and not r.errors]
+        closest = min(ok, key=cost, default=None)
+        head = f"Dziś **nie ma kompletnego zestawu w limicie {zl(wl.budget_pln)}**."
+        if closest:
+            head += f"\nNajtańszy kompletny to wariant {closest.id} za {zl(cost(closest))} (ponad limit o {zl(cost(closest) - wl.budget_pln)}), więc go nie proponuję."
+        head_color = GREY
+    embeds: list[dict] = [{"title": f"Dzienne podsumowanie: najlepsze zestawy ({local.strftime('%d.%m.%Y')})",
+                           "description": head[:4000], "color": head_color}]
+    for i, r in enumerate(top):
+        c = round(cost(r))
+        which = "koszyk w jednym sklepie" if r.basket and r.basket.total < r.total else "suma najtańszych części"
+        desc = part_lines(r) + f"\n\n**Razem: {zl(c)}** ({which})"
+        if r.basket:
+            desc += f"\nWszystko w jednym sklepie ({r.basket.shop}): {zl(round(r.basket.total))}"
+        notes = build_notes(r)
+        if notes:
+            desc += "\n⚠️ " + "\n⚠️ ".join(notes)
+        embeds.append({"title": f"{MEDALS[i]} Wariant {r.id}: {names.get(r.gpu, r.gpu)} + {names.get(r.cpu, r.cpu)}",
+                       "description": desc[:4000], "color": GREEN if c <= target else YELLOW,
+                       "footer": {"text": f"Zasilacz min. {r.min_psu_watts} W · chłodzenie min. {r.min_cooler_tdp} W TDP"}})
     mv = sorted(movers(conn, wl, offers, now, ts), key=lambda x: x[3])
     down = [m for m in mv if m[3] <= -1][:3]
     up = [m for m in reversed(mv) if m[3] >= 1][:3]
-    if down or up:
-        fmt = lambda m: f"{m[0]}: {zl(m[1])} ({m[3]:+.1f}% vs mediana 7 dni {zl(m[2])})"
-        embeds.append({"title": "Największe ruchy cen", "color": 0x1ABC9C, "description":
-                       ("**Tanieją:**\n" + "\n".join(fmt(m) for m in down) if down else "") +
-                       ("\n\n**Drożeją:**\n" + "\n".join(fmt(m) for m in up) if up else "")})
     n_review = sum(1 for o in offers if o.match_status == "review")
-    foot = f"Do ręcznej weryfikacji: {n_review} ofert." + (f" Problemy: {'; '.join(problems)}" if problems else "")
-    embeds[-1]["footer"] = {"text": foot[:1800]}
+    tail = []
+    if down or up:
+        fmt = lambda m: f"{m[0]}: **{zl(m[1])}** ({m[3]:+.1f}% vs mediana 7 dni)"
+        if down:
+            tail.append("📉 **Tanieją:**\n" + "\n".join(fmt(m) for m in down))
+        if up:
+            tail.append("📈 **Drożeją:**\n" + "\n".join(fmt(m) for m in up))
+    foot = f"Do ręcznej weryfikacji: {n_review} ofert." + (f" Problemy ze sklepami: {'; '.join(problems)}" if problems else "")
+    if tail:
+        embeds.append({"title": "Największe ruchy cen", "description": "\n\n".join(tail)[:3500], "color": BLUE, "footer": {"text": foot[:1800]}})
+    else:
+        embeds[-1].setdefault("footer", {"text": ""})
+        embeds[-1]["footer"]["text"] = (embeds[-1]["footer"]["text"] + " · " + foot)[:1800]
     return embeds
 
 

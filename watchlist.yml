@@ -126,8 +126,8 @@ slots:
 psu_margin_w: 0
 
 # Chłodzenie dobrane do procesora w wariancie: minimalne TDP chłodzenia = max(min_tdp_w slotu, TDP CPU x margines).
-# TDP nominalne wg AMD (do weryfikacji); X3D grzeją się mocniej, więc bierzemy zapas.
-cooler_tdp_margin: 1.5
+# TDP nominalne wg AMD (do weryfikacji). Margines 1,3: dla X3D (120 W) wychodzi 156 W, czyli typowe chłodzenie 160 W+ wystarcza.
+cooler_tdp_margin: 1.3
 cpu_tdp_w:
   r5-7500f: 65
   r5-9600x: 65

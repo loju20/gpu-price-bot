@@ -88,20 +88,52 @@ def test_embed_content_unverified_code_and_omnibus():
     assert e["url"] == o.url and "RAM" in e["title"]
 
 
-def test_summary_table_budget_and_movers():
+def summary_setup(extra=()):
     conn = db.connect(":memory:")
     seed_history(conn, prices=(2600, 2600, 2600, 2600, 2600))
-    offers = catalog("x")
-    offers = [o for o in offers if o.slot != "gpu"] + [mk("x", "gpu", 2300, "rx-9070", url="https://x/g")]
+    offers = [o for o in catalog("x") if o.slot != "gpu"] + [mk("x", "gpu", 2300, "rx-9070", url="https://x/g")] + list(extra)
     builds = evaluate_all(offers, WL)
     for o in offers:
         o.ts = TS
     db.save_offers(conn, offers)
-    emb = alerting.summary_embeds(conn, WL, db.current_offers(conn, NOW, 1), builds, NOW, TS, ["Komputronik/ssd: blocked"])
-    text = " ".join(e.get("description", "") for e in emb)
-    assert "Wariant" in text and alerting.zl(WL.budget_pln) in text and "niekompletny" in text       # B, C, D bez GPU/CPU
-    assert any("Tanieją" in e.get("description", "") and "GPU" in e.get("description", "") for e in emb)
-    assert "Komputronik/ssd: blocked" in emb[-1]["footer"]["text"]
+    return conn, db.current_offers(conn, NOW, 1), builds
+
+
+def all_text(emb):
+    return " ".join(e.get("title", "") + " " + e.get("description", "") + " " + e.get("footer", {}).get("text", "") for e in emb)
+
+
+def test_summary_shows_only_complete_variants_within_limit_with_links():
+    conn, offers, builds = summary_setup()
+    emb = alerting.summary_embeds(conn, WL, offers, builds, NOW, TS, ["Komputronik/ssd: blocked"])
+    text = all_text(emb)
+    assert "Wariant A" in text and "niekompletny" not in text and "brak oferty" not in text        # B-K niekompletne: nie pokazujemy
+    assert "Wariant B" not in text and "Wariant F" not in text
+    variant = next(e for e in emb if e["title"].startswith("🥇"))
+    assert "](https://x/g)" in variant["description"] and variant["description"].count("](https://") == 8      # link do każdej z 8 części
+    assert "GPU" in variant["description"] and "Razem" in variant["description"] and variant["color"] == alerting.GREEN
+    assert any("Tanieją" in e.get("description", "") for e in emb) and "Komputronik/ssd: blocked" in emb[-1]["footer"]["text"]
+
+
+def test_summary_never_proposes_over_limit_and_caps_at_five(monkeypatch):
+    conn, offers, builds = summary_setup()
+    monkeypatch.setattr(WL, "budget_pln", 5000)                   # wszystko jest teraz ponad limit
+    monkeypatch.setattr(WL, "budget_target_pln", 4500)
+    emb = alerting.summary_embeds(conn, WL, offers, builds, NOW, TS)
+    assert not any("Wariant" in e["title"] and e["title"][0] != "D" for e in emb[1:]) and "nie ma kompletnego zestawu" in emb[0]["description"] and "go nie proponuję" in emb[0]["description"]
+    from gpubot.builds import top_builds
+    monkeypatch.setattr(WL, "budget_pln", 8500)
+    monkeypatch.setattr(WL, "budget_target_pln", 8000)
+    assert len(top_builds(builds * 3, WL, 5)) <= 5
+
+
+def test_summary_marks_manual_offer_and_estimated_shipping():
+    man = mk("RTV Euro AGD (ręcznie)", "ram", 400, params={"type": "DDR5", "cl": 36, "manual_checked": "2026-12-01"}, url="https://euro/ram", shipping=None)
+    man.source = "manual"
+    conn, offers, builds = summary_setup([man])
+    emb = alerting.summary_embeds(conn, WL, offers, builds, NOW, TS)
+    desc = next(e for e in emb if e["title"].startswith("🥇"))["description"]
+    assert "oferta ręczna" in desc and "sprawdzona 2026-12-01" in desc and "Koszt dostawy nieznany" in desc
 
 
 # --- czas i terminy podsumowania ---------------------------------------------------------------------
