@@ -1,0 +1,155 @@
+# gpu-price-bot
+
+Darmowy bot, który pilnuje cen **całego zestawu do komputera gamingowego 1440p** (AM5, DDR5, budżet ok. 8000 zł) w polskich sklepach.
+Zapisuje historię cen w SQLite, wysyła alerty na Discorda, liczy koszt gotowych wariantów zestawu i publikuje dashboard na GitHub Pages.
+Wszystko działa za darmo: Python, GitHub Actions i GitHub Pages w publicznym repo.
+
+## Co śledzi
+
+| Slot | Tryb | Wymagania (domyślnie, do zmiany w `watchlist.yml`) |
+|---|---|---|
+| GPU | model | RX 9070, RX 9070 XT, RTX 5070, RTX 5060 Ti 16GB, RTX 5070 Ti |
+| CPU | model | Ryzen 5 7500F (BOX), 5 9600X, 7 7800X3D, 7 9800X3D |
+| Płyta | spec | AM5, B650/B650E/B850/X870, DDR5, ATX lub mATX, limit ceny 900 zł |
+| RAM | spec | DDR5, 2×16 GB, 6000 MT/s, CL30–CL36, EXPO (przy zbliżonej cenie ≤5% wygrywa niższe CL) |
+| SSD | spec | 1 TB, M.2 NVMe PCIe Gen4, odczyt ≥ 5000 MB/s, bez QLC bez cache |
+| Zasilacz | spec | ATX 3.1, 80 PLUS Gold+, modularny, moc dobrana do GPU, zaufane marki; jeśli 750 W kosztuje do 10% więcej, wybieramy 750 W |
+| Chłodzenie | spec | wieżowe powietrzne 120/140 mm, AM5, TDP ≥ 150 W |
+| Obudowa | spec | ATX mid tower, przód mesh, min. 2 wentylatory, karta ≥ 340 mm |
+
+Tryb **model** = dokładna nazwa (RX 9070 ≠ RX 9070 XT, RTX 5060 Ti 16GB ≠ 8GB). Tryb **spec** = bot wybiera najtańszą ofertę spełniającą wymagania.
+Oferty, którym brakuje danych (np. brak CL w tytule), trafiają do zakładki **Do weryfikacji** zamiast do rankingu.
+
+**Sklepy:** x-kom, al.to, Morele, Komputronik, Proshop, Sferis, Media Markt, Neonet.
+**Pominięte:** Media Expert i RTV Euro AGD (zwracają 403 także przy uczciwym User-Agencie; nie obchodzimy blokad), Optimus (brak adresu kategorii; możesz dodać w `shops.yml` + profil parsera).
+
+## Jak liczone są ceny
+
+- `price_effective` = najlepsza cena (z kodem rabatowym **ze sklepu**, jeśli jest ważny) + najtańsza dostawa; odbiór osobisty za 0 zł się liczy.
+- Kody z **Pepper.pl** są „niezweryfikowane”: pokazujemy je obok oferty, ale **nie obniżają** `price_effective`.
+- Zapisujemy cenę katalogową, cenę z kodem, kod, warunki, ważność i najniższą cenę z 30 dni (Omnibus).
+- Podejrzana promocja: cena „przed” wyższa niż Omnibus o >10% → flaga ⚠ i brak alertu z samej obniżki.
+- Bot **nie dodaje niczego do koszyka** i nie składa zamówień.
+
+## Alerty (Discord)
+
+Per model lub slot: nowe historyczne minimum, spadek ≥ 5% względem mediany 7 dni, cena poniżej Twojego progu (`max_price` przy modelu, `alert_below` przy slocie).
+Codzienne podsumowanie (pierwszy przebieg po 7:00 czasu polskiego): tabela wariantów A–D (koszt, czy mieści się w budżecie, różnica w zł, koszyk w jednym sklepie), największe zmiany cen, liczba ofert do weryfikacji i problemy ze sklepami.
+
+**Dwa koszty zestawu:** „suma najtańszych części” (dostawa przy każdej części) oraz „koszyk w jednym sklepie” (najtańszy sklep mający wszystkie części, dostawa raz, progi darmowej dostawy z `free_shipping_from` w `shops.yml`).
+
+## Instalacja lokalna (Windows)
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe -m gpubot run --dry-run      # próbny przebieg na żywo, nic nie zapisuje
+```
+
+Polecenia:
+
+| Polecenie | Co robi |
+|---|---|
+| `python -m gpubot run [--dry-run] [--shop X] [--slot Y] [--max-pages N]` | przebieg: listingi → dopasowanie → ceny → baza → alerty → eksport dashboardu |
+| `python -m gpubot export` | odświeża `site/data/data.json` z bazy |
+| `python -m gpubot summary [--send]` | podsumowanie dzienne na żądanie |
+| `python -m gpubot test-alert` | jedna wiadomość testowa na Twój webhook |
+| `python -m gpubot probe-slots` | sonda: które sklepy dają dane dla których slotów |
+| `python -m gpubot discover-shops` | opcjonalnie: sklepy ze Skąpca poza naszą listą (ręcznie, rzadko) |
+
+Podgląd dashboardu: `python -m http.server 8765 --directory site` i otwórz http://localhost:8765/.
+
+## Krok po kroku: Discord (robisz sam)
+
+1. Na swoim serwerze: **Ustawienia kanału → Integracje → Webhooki → Nowy webhook**, skopiuj adres.
+2. Lokalnie: skopiuj `.env.example` do `.env` i wpisz adres po `DISCORD_WEBHOOK_URL=` (plik `.env` jest w `.gitignore`), albo ustaw zmienną: `$env:DISCORD_WEBHOOK_URL = '...'`.
+3. Sprawdź: `.venv\Scripts\python.exe -m gpubot test-alert`.
+
+Adres webhooka nigdy nie trafia do repo ani do logów (jest maskowany).
+
+## Krok po kroku: GitHub (robisz sam)
+
+1. Utwórz **puste publiczne** repo `gpu-price-bot` (bez README i licencji).
+2. W katalogu projektu:
+   ```powershell
+   git remote add origin https://github.com/<login>/gpu-price-bot.git
+   git push -u origin main
+   ```
+3. **Settings → Secrets and variables → Actions → New repository secret**: `DISCORD_WEBHOOK_URL`.
+4. **Settings → Pages → Source: GitHub Actions**.
+5. Zakładka **Actions**: włącz workflowy, uruchom ręcznie „Przebieg bota” (Run workflow). Po zakończeniu dashboard jest pod `https://<login>.github.io/gpu-price-bot/`.
+6. W `shops.yml` zmień `user_agent` na wersję z adresem Twojego repo, np. `gpu-price-bot/0.1 (hobby, non-commercial price monitor; +https://github.com/<login>/gpu-price-bot)`.
+
+Harmonogram: `15 */4 * * *` (co 4 godziny). Baza trzymana jest na osobnej gałęzi `data` (jeden nadpisywany commit, repo nie puchnie).
+**Uwaga:** GitHub wyłącza zaplanowane workflowy w publicznym repo po 60 dniach bez aktywności. Wystarczy wejść w Actions i kliknąć „Enable workflow”.
+Przy opóźnieniach crona (bywa kilkadziesiąt minut) nic się nie psuje, a podsumowanie dzienne i tak idzie raz na dobę.
+
+### Dla kolegi (własna kopia)
+
+1. Kliknij **Fork** na GitHubie.
+2. W swoim forku dodaj własny sekret `DISCORD_WEBHOOK_URL` (swój webhook, na swoim serwerze) i włącz Pages (Source: GitHub Actions) oraz Actions.
+3. Zmień `watchlist.yml` pod siebie (modele, budżet, limity) i uruchom workflow ręcznie.
+Możesz też zaprosić go na swój serwer Discord i przesłać link do dashboardu.
+
+## Tryb lokalny (Harmonogram zadań Windows)
+
+Gdy sklep blokuje serwery GitHuba, a Twój komputer nie:
+
+```powershell
+.\scripts\run_local.ps1                 # jeden przebieg
+.\scripts\run_local.ps1 -PushData       # + wypchnij bazę na gałąź data (jeden dashboard dla wszystkich)
+.\scripts\install_task.ps1              # zadanie co 4 h (uruchom raz)
+```
+
+Zadanie usuniesz: `Unregister-ScheduledTask -TaskName gpu-price-bot -Confirm:$false`.
+
+## Konfiguracja
+
+- `watchlist.yml`: sloty, wymagania, wariant zestawu, budżet, tabela `psu_by_gpu`, progi alertów. Walidowany przy starcie (błędy po polsku).
+- `shops.yml`: sklepy, adresy kategorii, odstępy (`delay_s` ≥ 3 s), `max_pages`, progi darmowej dostawy.
+- Dodanie sklepu = wpis w `shops.yml` + profil parsera w `gpubot/scrapers/profiles.py` (JSON-LD `ItemList` albo karty HTML).
+
+## Zasady pobierania danych
+
+Uczciwy User-Agent (nazwa bota, bez udawania przeglądarki), respektowanie `robots.txt`, odstępy 4–8 s na sklep, 429 → jedno ponowienie po 60 s, a potem koniec dla tego sklepu.
+**Nie omijamy zabezpieczeń:** bez CAPTCHA, proxy, rotacji IP i podszywania się. Zablokowany sklep jest oznaczony na dashboardzie, a przebieg idzie dalej.
+
+## Allegro (opcjonalnie, eksperymentalne)
+
+1. Zarejestruj aplikację na https://apps.developer.allegro.pl/ (konto Allegro) i weź Client ID i Secret.
+2. Wpisz je do `.env` (`ALLEGRO_CLIENT_ID`, `ALLEGRO_CLIENT_SECRET`) lub do Secrets w GitHubie pod nazwami `ALLEGRO_CLIENT_ID` i `ALLEGRO_CLIENT_SECRET` (workflow już je czyta).
+3. Bot dopisze oferty Allegro dla modeli GPU/CPU: „Kup teraz”, stan „Nowy”, sprzedawca firmowy lub Super Sprzedawca.
+Bez kluczy ta funkcja nie robi nic. Kod nie był testowany na żywo (brak kluczy), więc po pierwszym uruchomieniu sprawdź wynik.
+
+## Znane ograniczenia
+
+- Listingi nie są sortowane po cenie (część sklepów zabrania sortowania w `robots.txt`), więc bot czyta `max_pages` stron (domyślnie 3). Najtańsza pasująca oferta może leżeć dalej, a wtedy sklep jest oznaczony jako częściowy.
+- Sferis i Media Markt oddają tylko pierwszą stronę wyników.
+- Komputronik odpowiada 429 przy gęstych zapytaniach; ma odstęp 8 s i bywa częściowy.
+- Długość karty w obudowie i wysokość chłodzenia często nie są podane w ofercie: wtedy oferta idzie do „Do weryfikacji”.
+- Ceny z porównywarek (Skąpiec) służą tylko do odkrywania sklepów. Ceneo blokuje boty (CAPTCHA), więc go nie używamy.
+
+## Testy
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Testy są offline (fixtures w `tests/fixtures/`). W repo działa też workflow „Testy” na każdy push.
+
+## Struktura
+
+```
+watchlist.yml, shops.yml     konfiguracja
+gpubot/                      config, matcher/, pricing, ranking, builds, db, scrapers/, pepper, alerting, discord, export, allegro, compare
+site/                        dashboard (index.html, app.js, style.css; dane w site/data/data.json)
+scripts/                     run_local.ps1, install_task.ps1
+.github/workflows/           scrape.yml (co 4 h), tests.yml
+tests/                       testy jednostkowe
+docs/probe-report.md         raport sondy sklepów
+```
+
+## Licencja i uwaga
+
+Projekt hobbystyczny, niekomercyjny. Ceny pochodzą z publicznych stron sklepów i mogą się różnić od aktualnych. Przed zakupem zawsze sprawdź ofertę w sklepie.

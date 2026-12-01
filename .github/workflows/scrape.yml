@@ -48,6 +48,8 @@ jobs:
       - name: Przebieg (scraping, alerty, eksport dashboardu)
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ALLEGRO_CLIENT_ID: ${{ secrets.ALLEGRO_CLIENT_ID }}          # opcjonalnie
+          ALLEGRO_CLIENT_SECRET: ${{ secrets.ALLEGRO_CLIENT_SECRET }}  # opcjonalnie
           PYTHONIOENCODING: utf-8
         run: |
           if [ -n "$DISCORD_WEBHOOK_URL" ]; then echo "::add-mask::$DISCORD_WEBHOOK_URL"; fi
