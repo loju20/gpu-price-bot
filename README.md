@@ -56,6 +56,12 @@ Codzienne podsumowanie (pierwszy przebieg po 7:00 czasu polskiego): tabela waria
 
 **Dwa koszty zestawu:** „suma najtańszych części” (dostawa przy każdej części) oraz „koszyk w jednym sklepie” (najtańszy sklep mający wszystkie części, dostawa raz, progi darmowej dostawy z `free_shipping_from` w `shops.yml`).
 
+## Powiadomienia Discord: cicho
+
+Wiadomości bota są wysyłane jako **ciche** (flaga `@silent`): nie wywołują powiadomień push ani desktopowych u nikogo, niezależnie od ustawień serwera, i nigdy nikogo nie wspominają (`@everyone`, `@here`, role).
+Wiadomości po prostu pojawiają się w kanale. Jeśli sam chcesz dostawać powiadomienia, ustaw w Discordzie dla tego kanału „Wszystkie wiadomości” tylko u siebie (prawy klik na kanale, Ustawienia powiadomień).
+Tryb cichy można wyłączyć zmienną `DISCORD_SILENT=0`.
+
 ## Instalacja lokalna (Windows)
 
 ```powershell

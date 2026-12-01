@@ -11,7 +11,10 @@ Poniżej tylko to, co faktycznie sprawdziłem; czego nie dało się zweryfikowa�
 | Avans, Electro | strona główna **403**. | feed partnerski albo ręczne oferty |
 | ovolt.eu, Kaufland.pl | robots.txt i strona główna **403**. | ręczne oferty |
 | erli.pl | robots.txt: `Disallow: /` dla wszystkich botów, więc **nie wolno**. | brak |
-| Empik | strona główna 200, robots.txt dopuszcza kategorie; adresu kategorii z podzespołami nie ustaliłem. | kandydat na przyszły scraper (wymaga sprawdzenia adresów kategorii) |
+| Empik | strona główna 200, robots.txt dopuszcza kategorie, ale w jego mapie kategorii nie ma kart graficznych, procesorów, RAM ani płyt (tylko pojedyncze obudowy i dyski innych marek). | nie nadaje się jako źródło |
+| Ultimo, PCSpot, DigitalBox | strona główna 200, robots.txt dopuszcza; nie znalazłem w nich linków do kategorii podzespołów (nie badałem dalej). | niszowe; ewentualni kandydaci na później |
+| Kakto | robots.txt: `Disallow: /` dla wszystkich botów. | brak |
+| Optimus, Vobis | Optimus: błąd SSL przy połączeniu; Vobis: odpowiedź 202 (strona z wyzwaniem). | brak (nie obchodzimy) |
 | **Amazon.pl** | Warunki korzystania (wg źródeł wtórnych, oryginału nie czytałem) zabraniają automatycznego pobierania danych bez zgody. Oficjalne API produktowe (PA-API 5.0) jest dla zaakceptowanych uczestników programu Associates (wymóg: min. 3 kwalifikowane sprzedaże w 180 dni) i ma być zastąpione przez Creators API; zasad dla Amazon.pl dokładnie nie sprawdziłem. | **Nie scrapujemy.** Opcje: ręczne oferty albo oficjalne API po dołączeniu do programu Associates (wymaga Twojego konta). |
 | Ceneo | strona główna przekierowuje boty na CAPTCHA; robots.txt zabrania kategorii i produktów. | brak (nie obchodzimy CAPTCHA) |
 | Skąpiec | kategorie i karty modeli dostępne (200), robots.txt dopuszcza; regulaminu pod kątem automatycznego pobierania jednoznacznie nie ustaliłem. | `discover-shops` (ręcznie, rzadko, informacyjnie) |

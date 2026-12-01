@@ -194,3 +194,19 @@ def test_process_alerts_sends_and_records_when_webhook_set(monkeypatch):
     res = alerting.process_alerts(conn, WL, None, NOW, TS, [], send=lambda e, **k: sent.append(e) or 1)
     assert res["alerts"] == 1 and sent and conn.execute("SELECT COUNT(*) FROM alerts_sent").fetchone()[0] == 1
     assert res["summary"] is True and db.get_meta(conn, "last_summary_date") == "2026-12-01"
+
+
+def test_messages_are_silent_by_default_and_never_mention_anyone(monkeypatch):
+    monkeypatch.delenv("DISCORD_SILENT", raising=False)
+    calls = []
+    discord.send([{"title": "a"}], url=URL, post=lambda u, json=None, timeout=None: calls.append(json) or R(), sleep=lambda s: None)
+    p = calls[0]
+    assert p["flags"] == discord.SUPPRESS_NOTIFICATIONS == 4096                  # @silent: bez push
+    assert p["allowed_mentions"] == {"parse": []}                                # żadnych pingów (@everyone/@here/role)
+
+
+def test_silent_mode_can_be_turned_off(monkeypatch):
+    monkeypatch.setenv("DISCORD_SILENT", "0")
+    calls = []
+    discord.send([{"title": "a"}], url=URL, post=lambda u, json=None, timeout=None: calls.append(json) or R(), sleep=lambda s: None)
+    assert "flags" not in calls[0] and calls[0]["allowed_mentions"] == {"parse": []}

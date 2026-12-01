@@ -12,6 +12,15 @@ MAX_EMBEDS, MAX_CHARS = 10, 5500
 WEBHOOK_RE = re.compile(r"https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+")
 
 
+SUPPRESS_NOTIFICATIONS = 1 << 12     # flaga wiadomości Discorda "@silent": bez powiadomień push i desktopowych
+SILENT_ENV = "DISCORD_SILENT"
+
+
+def is_silent() -> bool:
+    """Domyślnie wiadomości są ciche (bez powiadomień push dla członków serwera). DISCORD_SILENT=0 wyłącza ten tryb."""
+    return os.environ.get(SILENT_ENV, "1").strip().lower() not in ("0", "false", "nie", "no")
+
+
 def mask(text: str) -> str:
     """Usuwa adres webhooka z dowolnego tekstu (logi, wyjątki)."""
     return WEBHOOK_RE.sub("https://discord.com/api/webhooks/***", str(text))
@@ -62,7 +71,9 @@ def send(embeds: list[dict], content: str = "", url: str | None = None, post=req
         raise RuntimeError(f"Brak {ENV} (ustaw zmienną środowiskową lub plik .env)")
     sent = 0
     for i, msg in enumerate(messages):
-        payload = {"username": "gpu-price-bot", "embeds": msg}
+        payload = {"username": "gpu-price-bot", "embeds": msg, "allowed_mentions": {"parse": []}}   # nigdy nie pinguje nikogo
+        if is_silent():
+            payload["flags"] = SUPPRESS_NOTIFICATIONS
         if content and i == 0:
             payload["content"] = content
         for attempt in (1, 2, 3):
