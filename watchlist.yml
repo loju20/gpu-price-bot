@@ -90,6 +90,7 @@ slots:
   cooler:
     mode: spec
     max_price: null
+    min_price: null               # np. 120: pomija tandetne oferty tańsze niż próg (ustaw wg uznania)
     spec:
       type: air_tower
       socket: AM5
@@ -99,6 +100,7 @@ slots:
   case:
     mode: spec
     max_price: null               # do ustawienia przez Ciebie
+    min_price: null               # np. 250: pomija najtańsze, tandetne obudowy (ustaw wg uznania)
     spec:
       form: ATX
       tower: mid

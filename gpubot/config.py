@@ -58,6 +58,7 @@ class SlotConfig:
     spec: dict = field(default_factory=dict)
     max_price: float | None = None      # limit ceny towaru w rankingu (sloty spec)
     alert_below: float | None = None    # próg alertu price_effective (sloty spec; dla modeli służy ModelEntry.max_price)
+    min_price: float | None = None      # dolny próg sensownej ceny: tańsze oferty uznajemy za podejrzane/tandetne i pomijamy w rankingu
 
 
 @dataclass
@@ -160,6 +161,10 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
             err.append(f"slots.{name}.max_price: oczekiwano liczby >= 0 lub null")
         else:
             sc.max_price = raw.get("max_price")
+        if not _num(raw.get("min_price")) or (raw.get("min_price") or 0) < 0:
+            err.append(f"slots.{name}.min_price: oczekiwano liczby >= 0 lub null")
+        else:
+            sc.min_price = raw.get("min_price")
         if not _num(raw.get("alert_below")) or (raw.get("alert_below") or 0) < 0:
             err.append(f"slots.{name}.alert_below: oczekiwano liczby >= 0 lub null")
         else:

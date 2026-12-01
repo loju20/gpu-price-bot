@@ -325,3 +325,9 @@ def test_case_page_noise_does_not_make_it_not_a_case():
 def test_case_too_few_fans_or_short_gpu_still_rejected():
     assert ev("case", "Obudowa ATX Midi Tower 1 wentylator").status == REJECTED
     assert ev("case", "Obudowa ATX Midi Tower", "Maksymalna długość karty graficznej 300 mm").status == REJECTED
+
+
+def test_cooler_tdp_only_from_explicit_tdp_and_brackets_rejected():
+    r = ev("cooler", "Rampage CoolBlade RM-C04 LED 120mm AM5", "Polecane: zasilacz 750 W")
+    assert r.status == REVIEW and r.missing == ["TDP"]                  # losowe waty ze strony nie są TDP
+    assert ev("cooler", "Thermalright AM5 Secure Frame V2", "TDP 250 W").status == REJECTED   # ramka montażowa, nie chłodzenie

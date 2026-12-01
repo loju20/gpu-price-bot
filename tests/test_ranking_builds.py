@@ -200,3 +200,11 @@ def test_recommend_ignores_incomplete_and_incompatible():
     from gpubot.builds import recommend
     rec = recommend(evaluate_all([o for o in catalog("x") if o.slot != "case"], WL), WL)
     assert rec == {"in_budget": None, "closest": None, "closest_over_by": None}
+
+
+def test_min_price_floor_skips_suspiciously_cheap_offers(monkeypatch):
+    monkeypatch.setattr(WL.slots["case"], "min_price", 200)
+    cheap = mk("x", "case", 80, params={}, url="https://x/c/cheap")
+    ok = mk("x", "case", 260, params={}, url="https://x/c/ok")
+    assert best([cheap, ok], WL, "case").price_effective == 260
+    assert best([cheap], WL, "case") is None

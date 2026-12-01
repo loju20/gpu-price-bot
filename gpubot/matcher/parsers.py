@@ -120,13 +120,13 @@ def parse_cooler(t: str) -> dict:
     d: dict = {}
     d["aio"] = bool(re.search(r"\baio\b|wodne|liquid|water|cieczow|glacier", t, I))
     d["low_profile"] = bool(re.search(r"low[- ]?profile|\blp\b|slim|\bsff\b|pasywn|\bmini\b", t, I))
-    d["not_cooler"] = bool(re.search(r"^\W*(wentylator|pasta|podkladka|mocowanie|zestaw montazowy)\b|pasta termo", t, I))
+    d["not_cooler"] = bool(re.search(r"^\W*(wentylator|pasta|podkladka|mocowanie|zestaw montazowy)\b|pasta termo|secure frame|contact frame|bracket|backplate|ramka|uchwyt", t, I))
     d["am5"] = bool(re.search(r"\bam5\b", t, I))
     d["socket_other_only"] = bool(re.search(r"\b(am4|lga\s?\d{3,4}|1700|1851)\b", t, I)) and not d["am5"]
     m = re.search(r"\b(80|92|120|140|200)\s?mm\b", t, I)
     if m:
         d["fan_mm"] = int(m[1])
-    m = re.search(r"\btdp[^0-9]{0,40}(\d{3})\s?w?\b|\b(\d{3})\s?w\s?tdp\b|\b(\d{3})\s?w\b", t, I)
+    m = re.search(r"\btdp[^0-9]{0,40}(\d{3})\s?w?\b|\b(\d{3})\s?w\s?tdp\b", t, I)
     if m:
         d["tdp_w"] = int(next(g for g in m.groups() if g))
     return d

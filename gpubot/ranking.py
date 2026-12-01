@@ -8,13 +8,17 @@ from .models import Offer
 def eligible(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None = None,
              min_watts: int | None = None) -> list[Offer]:
     cap = wl.slots[slot].max_price
+    floor = wl.slots[slot].min_price
     out = []
     for o in offers:
         if o.slot != slot or o.match_status != "ok" or not o.in_stock or o.price_effective is None:
             continue
         if model_id is not None and o.model_id != model_id:
             continue
-        if cap is not None and (o.price_best if o.price_best is not None else o.price_list) > cap:
+        price = o.price_best if o.price_best is not None else o.price_list
+        if cap is not None and price > cap:
+            continue
+        if floor is not None and price < floor:
             continue
         if min_watts is not None and (o.params.get("watts") or 0) < min_watts:
             continue

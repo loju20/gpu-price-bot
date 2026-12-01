@@ -27,7 +27,7 @@ def requirements(wl: Watchlist, slot: str) -> str:
     """Czytelny opis wymagań slotu (pokazywany na dashboardzie)."""
     cfg = wl.slots[slot]
     sp = cfg.spec
-    cap = f", limit ceny {cfg.max_price:g} zł" if cfg.max_price else ""
+    cap = (f", limit ceny {cfg.max_price:g} zł" if cfg.max_price else "") + (f", ceny poniżej {cfg.min_price:g} zł pomijamy" if cfg.min_price else "")
     if slot == "gpu":
         return "Dokładne modele, od najmocniejszego: " + ", ".join(m.name for m in sorted(cfg.models, key=lambda m: tier(wl, "gpu", m.id)))
     if slot == "cpu":
