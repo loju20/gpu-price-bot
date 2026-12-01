@@ -21,8 +21,8 @@ PROFILES: dict[str, Profile] = {
     "Komputronik": Profile("cards", r"^/product/\d+", "first", "query:p"),
     "Proshop": Profile("cards", r"^/[^/]+/[^/]+/\d+$", "proshop", "query:pn"),
     "Morele": Profile("itemlist", pager="morele"),
-    "Sferis": Profile("itemlist"),          # brak linku do kolejnej strony w HTML
-    "Media Markt": Profile("itemlist"),     # 12 wyników; paginacja przez API (poza zakresem)
+    "Sferis": Profile("itemlist", pager="query:p"),            # ?p=N (sprawdzone na żywo; paginacja renderowana w JS)
+    "Media Markt": Profile("itemlist", pager="query:page"),    # 12 wyników na stronę, ?page=N (sprawdzone na żywo)
 }
 
 

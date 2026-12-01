@@ -3,6 +3,9 @@ import sys
 
 
 def main() -> int:
+    from .env import load_dotenv
+
+    load_dotenv()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     if cmd == "probe":
         from .probe import main as probe_main

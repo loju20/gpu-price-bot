@@ -69,7 +69,7 @@ def check_compat(parts: dict[str, Offer | None], wl: Watchlist, min_w: int) -> t
         errors.append(f"zasilacz {psu.params.get('watts')} W < wymagane {min_w} W dla tego GPU")
     if case:
         need = wl.slots["case"].spec["min_gpu_length_mm"]
-        if (case.params.get("gpu_len_mm") or 0) < need:
+        if case.params.get("gpu_len_mm") is not None and case.params["gpu_len_mm"] < need:
             errors.append(f"obudowa: maks. długość GPU {case.params.get('gpu_len_mm')} mm < {need} mm")
     if cooler and not cooler.params.get("am5") and cooler.params.get("socket_other_only", False):
         errors.append("chłodzenie bez wsparcia AM5")

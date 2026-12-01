@@ -194,31 +194,41 @@ def _cooler(t: str, spec: dict, title_n: str = "") -> MatchResult:
     return _finish("cooler", p, v, miss)
 
 
-def _case(t: str, spec: dict) -> MatchResult:
+def _case(t: str, spec: dict, title_n: str = "") -> MatchResult:
+    """Obudowa: wymagany standard ATX (mid tower go z definicji obsługuje). Pozostałe parametry (klasa wieży,
+    mesh, wentylatory, długość GPU) odrzucają ofertę tylko, gdy są wprost sprzeczne; brak danych = ostrzeżenie."""
     p = parse_case(t)
+    if title_n:   # czy to w ogóle obudowa PC oceniamy po tytule (opis strony zawiera szum, np. "miejsca na dyski")
+        p["not_case"] = parse_case(title_n)["not_case"]
     v: list[str] = []
     miss: list[str] = []
     if p["not_case"]:
         v.append("nie obudowa PC")
     if p.get("tower") == "other":
         v.append("nie mid tower")
+    if p.get("small_only"):
+        v.append("tylko mATX/ITX (brak ATX)")
     if "fans" in p and p["fans"] < spec["min_fans"]:
         v.append(f"{p['fans']} wentylator(y) w zestawie")
     if "gpu_len_mm" in p and p["gpu_len_mm"] < spec["min_gpu_length_mm"]:
         v.append(f"max długość GPU {p['gpu_len_mm']} mm")
-    if "tower" not in p:
-        miss.append("klasa wieży (mid tower)")
-    if not p["atx"]:
+    if p["atx"]:
+        p["atx_source"] = "podany"
+    elif p.get("tower") == "mid":
+        p["atx"], p["atx_source"] = True, "mid tower"      # mid tower obsługuje ATX z definicji
+    else:
         miss.append("format ATX")
     unverified = []   # brak tych danych nie blokuje oferty (sklepy rzadko je podają), ale zostaje ostrzeżenie
+    if "tower" not in p:
+        unverified.append("klasa wieży")
     if spec.get("mesh_front") and not p["mesh"]:
         unverified.append("przód mesh/airflow")
     if "fans" not in p:
         unverified.append("liczba wentylatorów")
+    if "gpu_len_mm" not in p:
+        unverified.append("max długość GPU")
     if unverified:
         p["unverified"] = unverified
-    if "gpu_len_mm" not in p:
-        miss.append("max długość GPU")
     return _finish("case", p, v, miss)
 
 
@@ -228,7 +238,8 @@ _SPEC_EVAL = {"ram": _ram, "ssd": _ssd, "psu": _psu, "mb": _mb, "cooler": _coole
 def evaluate(slot: str, title: str, wl: Watchlist, extra: str = "") -> MatchResult:
     """Ocena oferty: title + opcjonalny extra (parametry z JSON-LD/strony produktu)."""
     title_n = norm(title)
-    reason = reject_common(title_n, wl.settings["allow_oem_tray"])
+    allow_tray = wl.settings["allow_oem_tray"] or (slot == "cpu" and wl.settings["allow_tray_cpu"])
+    reason = reject_common(title_n, allow_tray)
     if reason:
         return MatchResult(REJECTED, slot, None, {}, reason)
     full = norm(f"{title} {extra}") if extra else title_n
@@ -236,4 +247,6 @@ def evaluate(slot: str, title: str, wl: Watchlist, extra: str = "") -> MatchResu
         return _model_slot(slot, full, wl)
     if slot == "cooler":
         return _cooler(full, wl.slots[slot].spec, title_n)
+    if slot == "case":
+        return _case(full, wl.slots[slot].spec, title_n)
     return _SPEC_EVAL[slot](full, wl.slots[slot].spec)

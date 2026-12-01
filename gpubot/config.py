@@ -24,6 +24,7 @@ KNOWN_CHIPSETS = {"A620", "B650", "B650E", "B840", "B850", "X670", "X670E", "X87
 KNOWN_FORMS = {"ATX", "mATX", "ITX", "EATX"}
 SETTINGS_DEFAULTS = {
     "allow_oem_tray": False,
+    "allow_tray_cpu": True,
     "ram_cl_prefer_pct": 5,
     "candidates_per_shop_slot": 5,
     "drop_alert_pct": 5,
@@ -88,6 +89,7 @@ class ShopConfig:
     free_shipping_from: float | None = None
     reason: str = ""
     max_pages: int = 3
+    default_shipping: float | None = None   # koszt dostawy, gdy sklep go nie podaje (oferta oznaczona jako szacowana)
 
 
 @dataclass
@@ -134,8 +136,9 @@ def parse_watchlist(data: dict, source: str = "watchlist.yml") -> Watchlist:
             err.append(f"settings.{k} musi być liczbą >= 0")
     if not isinstance(settings["candidates_per_shop_slot"], int) or settings["candidates_per_shop_slot"] < 1:
         err.append("settings.candidates_per_shop_slot musi być liczbą całkowitą >= 1")
-    if not isinstance(settings["allow_oem_tray"], bool):
-        err.append("settings.allow_oem_tray musi być true/false")
+    for key in ("allow_oem_tray", "allow_tray_cpu"):
+        if not isinstance(settings[key], bool):
+            err.append(f"settings.{key} musi być true/false")
 
     slots: dict[str, SlotConfig] = {}
     for name, raw in (data.get("slots") or {}).items():
@@ -326,6 +329,9 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         fs = raw.get("free_shipping_from")
         if not _num(fs) or (fs or 0) < 0:
             err.append(f"{where}.free_shipping_from: liczba >= 0 lub null")
+        ds = raw.get("default_shipping")
+        if not _num(ds) or (ds or 0) < 0:
+            err.append(f"{where}.default_shipping: liczba >= 0 lub null")
         mp = raw.get("max_pages", 3)
         if not isinstance(mp, int) or not 1 <= mp <= 10:
             err.append(f"{where}.max_pages: liczba całkowita 1-10")
@@ -347,7 +353,8 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         if not enabled and not raw.get("reason"):
             err.append(f"{where}: wyłączony sklep wymaga pola reason (dlaczego pomijamy)")
         shops[name] = ShopConfig(name, enabled, engine, float(delay) if _num(delay, False) else 4.0, dict(cats),
-                                 fs, raw.get("reason", ""), mp if isinstance(mp, int) else 3)
+                                 fs, raw.get("reason", ""), mp if isinstance(mp, int) else 3,
+                                 ds if _num(ds) else None)
     if not shops:
         err.append("shops: brak sklepów")
     if err:

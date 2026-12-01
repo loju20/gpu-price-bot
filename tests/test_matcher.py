@@ -71,17 +71,27 @@ def test_cpu_lookalikes_rejected():
     assert ev("cpu", "AMD Ryzen 7 9800X3D BOX").model_id == "r7-9800x3d"
 
 
-def test_7500f_requires_box_and_tray_rejected():
-    assert ev("cpu", "AMD Ryzen 5 7500F, 3.7GHz, 32MB, TRAY").status == REJECTED
-    assert ev("cpu", "AMD Ryzen 5 7500F MPK").status == REJECTED
+def test_cpu_tray_is_allowed_for_cpu_only():
+    for t in ("AMD Ryzen 5 7500F, 3.7GHz, 32MB, TRAY", "AMD Ryzen 5 7500F MPK", "AMD Ryzen 5 7500F 3.7GHz 32MB", "AMD Ryzen 5 7500F BOX"):
+        r = ev("cpu", t)
+        assert r.status == OK and r.model_id == "r5-7500f", t
+    assert ev("cpu", "AMD Ryzen 5 9600X TRAY").status == OK
+    assert ev("ram", "Kingston FURY 32GB (2x16GB) DDR5 6000MT/s CL30 EXPO OEM").status == REJECTED       # inne części: nadal bez tray/OEM
+    assert ev("ssd", "Dysk SSD Kingston NV3 1TB M.2 PCIe 4.0 NVMe 6000MB/s Bulk").status == REJECTED
+
+
+def test_cpu_tray_can_be_forbidden_and_box_required(monkeypatch):
+    monkeypatch.setitem(WL.settings, "allow_tray_cpu", False)
+    assert ev("cpu", "AMD Ryzen 5 9600X TRAY").status == REJECTED
+    monkeypatch.setattr(WL.slots["cpu"].models[0], "box", "required")
     r = ev("cpu", "AMD Ryzen 5 7500F 3.7GHz 32MB")
     assert r.status == REVIEW and r.missing == ["box"]
     assert ev("cpu", "AMD Ryzen 5 7500F BOX").status == OK
 
 
-def test_allow_tray_flag(monkeypatch):
+def test_allow_oem_tray_flag_for_all_slots(monkeypatch):
     monkeypatch.setitem(WL.settings, "allow_oem_tray", True)
-    assert ev("cpu", "AMD Ryzen 5 9600X TRAY").status == OK
+    assert ev("ram", "Kingston FURY 32GB (2x16GB) DDR5 6000MT/s CL30 EXPO OEM").status == OK
 
 
 # --- wspólne odrzucenia -----------------------------------------------------------------
@@ -257,7 +267,7 @@ def test_case_ok_and_reject():
 def test_case_no_data_goes_to_review():
     r = ev("case", "Obudowa MSI MAG FORGE 320R AIRFLOW")
     assert r.status == REVIEW
-    assert {"klasa wieży (mid tower)", "max długość GPU"} <= set(r.missing)
+    assert r.missing == ["format ATX"]
 
 
 def test_case_without_mesh_and_fan_data_is_ok_with_warning():
@@ -285,3 +295,33 @@ def test_cooler_type_decided_by_title_not_by_page_noise():
 
 def test_cooler_tdp_with_words_between():
     assert ev("cooler", "DeepCool AK620 AM5", "Maksymalny TDP procesora: 260 W").params["tdp_w"] == 260
+
+
+# --- obudowa: wymagany ATX, reszta jako ostrzeżenia ------------------------------------------------------------
+def test_case_midi_tower_implies_atx_and_missing_details_are_warnings():
+    r = ev("case", "MODECOM Volcano AQ500 ARGB Midi MC-A-AQ500-4FA-B")
+    assert r.status == OK and r.params["atx_source"] == "mid tower"
+    assert {"liczba wentylatorów", "max długość GPU"} <= set(r.params["unverified"])
+    assert ev("case", "Obudowa MSI MAG FORGE 320R AIRFLOW").status == REVIEW            # ani ATX, ani klasa wieży
+
+
+def test_case_explicit_atx_without_tower_class_is_ok():
+    r = ev("case", "Obudowa Cougar MX600 ATX RGB")
+    assert r.status == OK and "klasa wieży" in r.params["unverified"]
+
+
+def test_case_matx_or_itx_only_rejected():
+    assert ev("case", "Obudowa Cougar Mini mATX Tower").status == REJECTED
+    assert ev("case", "Obudowa Hyte Mini-ITX").status == REJECTED
+    assert ev("case", "Obudowa Fractal Design Pop Mini mATX").status == REJECTED
+
+
+def test_case_page_noise_does_not_make_it_not_a_case():
+    noise = "Miejsca na dyski: 2 x 3,5 | na dysku SSD | Standard płyty ATX | Typ obudowy Midi Tower"
+    assert ev("case", "NZXT S5 RGB (2026) Obudowa komputerowa Miditower Czarny", noise).status == OK
+    assert ev("case", "Obudowa dysku zewnętrznego M.2").status == REJECTED
+
+
+def test_case_too_few_fans_or_short_gpu_still_rejected():
+    assert ev("case", "Obudowa ATX Midi Tower 1 wentylator").status == REJECTED
+    assert ev("case", "Obudowa ATX Midi Tower", "Maksymalna długość karty graficznej 300 mm").status == REJECTED

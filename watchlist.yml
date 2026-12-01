@@ -6,7 +6,8 @@
 budget_pln: 8000
 
 settings:
-  allow_oem_tray: false        # true = dopuść wersje tray/OEM/bulk/MPK
+  allow_oem_tray: false        # true = dopuść wersje tray/OEM/bulk/MPK we wszystkich slotach
+  allow_tray_cpu: true         # procesory mogą być w wersji tray (bez pudełka); inne części nadal tylko z gwarancją sklepu
   ram_cl_prefer_pct: 5         # RAM: przy różnicy ceny poniżej tylu % wygrywa niższe CL
   candidates_per_shop_slot: 5  # ile najtańszych ofert "ok" zapisywać na sklep x slot
   drop_alert_pct: 5            # alert: spadek >= X% względem mediany 7 dni
@@ -25,7 +26,7 @@ slots:
   cpu:
     mode: model
     models:
-      - {id: r5-7500f,  name: "Ryzen 5 7500F",  box: required}   # 7500F bywa sprzedawany jako tray
+      - {id: r5-7500f,  name: "Ryzen 5 7500F"}   # tray dozwolony (allow_tray_cpu); dodaj box: required, jeśli chcesz tylko BOX
       - {id: r5-9600x,  name: "Ryzen 5 9600X"}
       - {id: r7-7800x3d, name: "Ryzen 7 7800X3D"}
       - {id: r7-9800x3d, name: "Ryzen 7 9800X3D"}

@@ -104,6 +104,8 @@ def parse_itemlist(html: str, base: str = "") -> list[Item]:
                 continue
             avail = str(off.get("availability", ""))
             in_stock = None if not avail else ("InStock" in avail or "LimitedAvailability" in avail)
+            if in_stock is None and re.search(r"\bniedostepn\w*\s*$", norm(str(prod["name"])), re.I):
+                in_stock = False          # Media Markt dopisuje "niedostępny" do nazwy
             props = prod.get("additionalProperty") or []
             spec = "|".join(f"{p.get('name')}: {p.get('value')}" for p in props if isinstance(p, dict))
             items.append(Item(str(prod["name"]).strip(), urljoin(base, url), price, in_stock, None,

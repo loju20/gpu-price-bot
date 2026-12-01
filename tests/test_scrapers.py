@@ -71,7 +71,8 @@ def test_page_url_patterns():
     assert page_url(PROFILES["Komputronik"], "https://x/category/437/pamiec-ram.html", 2).endswith("?p=2")
     assert page_url(PROFILES["Morele"], "https://www.morele.net/kategoria/pamieci-ram-38/", 2) == \
         "https://www.morele.net/kategoria/pamieci-ram-38/,,,,,,,,0,,,,/2/"
-    assert page_url(PROFILES["Sferis"], "https://www.sferis.pl/pamieci-ram-2893", 2) is None
+    assert page_url(PROFILES["Sferis"], "https://www.sferis.pl/pamieci-ram-2893", 2) == "https://www.sferis.pl/pamieci-ram-2893?p=2"
+    assert page_url(PROFILES["Media Markt"], "https://mediamarkt.pl/e/x", 3) == "https://mediamarkt.pl/e/x?page=3"
     assert page_url(PROFILES["Sferis"], "https://www.sferis.pl/pamieci-ram-2893", 1).endswith("2893")
 
 
@@ -289,3 +290,10 @@ def test_enrich_review_keeps_going_until_it_finds_matches():
     runner.enrich_review(ff, offers, WL, per_slot=6, log=lambda s: None)
     assert [o.url for o in offers] == ["https://x/c/8"] and offers[0].match_status == "ok"
     assert len(ff.calls) == 9                # nie zatrzymało się na pierwszych 6
+
+
+def test_media_markt_unavailable_suffix_in_title_marks_out_of_stock():
+    html = ('<script type="application/ld+json">{"@type":"ItemList","itemListElement":[{"item":{"name":"Pamięć RAM X 32 GB DDR5 niedostępny",'
+            '"url":"https://mediamarkt.pl/p/1","offers":{"price":999}}},{"item":{"name":"Pamięć RAM Y 32 GB DDR5","url":"https://mediamarkt.pl/p/2","offers":{"price":1999}}}]}</script>')
+    a, b = parse_itemlist(html, "https://mediamarkt.pl/")
+    assert a.in_stock is False and b.in_stock is None

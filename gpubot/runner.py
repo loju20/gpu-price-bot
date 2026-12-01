@@ -42,7 +42,8 @@ class ScrapeResult:
 MAX_CODE_DISCOUNT = 0.30   # zniżka z kodu > 30% to niemal na pewno błąd odczytu strony
 
 
-def item_to_offer(shop: str, slot: str, item: Item, wl: Watchlist, ts: str, category_url: str = "") -> Offer | None:
+def item_to_offer(shop: str, slot: str, item: Item, wl: Watchlist, ts: str, category_url: str = "",
+                  default_shipping: float | None = None) -> Offer | None:
     extra = item.spec_text if item.spec_text and item.spec_text != item.title else ""
     if slot == "ram" and re.search(r"ddr5", category_url, re.I):
         extra = f"DDR5 {extra}"            # kategoria sklepu zawiera wyłącznie DDR5
@@ -53,7 +54,12 @@ def item_to_offer(shop: str, slot: str, item: Item, wl: Watchlist, ts: str, cate
               in_stock=True if item.in_stock is None else item.in_stock, ts=ts, model_id=m.model_id,
               match_status=m.status, reject_reason=",".join(m.missing), params=m.params,
               price_before=item.price_before, shipping=item.shipping, source=item.source)
-    return finalize(o, wl.settings["suspicious_promo_pct"])
+    finalize(o, wl.settings["suspicious_promo_pct"])
+    if o.shipping is None and default_shipping is not None:
+        o.shipping = default_shipping            # założenie z shops.yml; oferta zostaje oznaczona jako szacowana
+        finalize(o, wl.settings["suspicious_promo_pct"])
+        o.shipping_estimated = True
+    return o
 
 
 def scrape_shop_slot(fetcher: Fetcher, shop: ShopConfig, slot: str, wl: Watchlist, ts: str,
@@ -92,7 +98,7 @@ def scrape_shop_slot(fetcher: Fetcher, shop: ShopConfig, slot: str, wl: Watchlis
         seen_urls.update(i.url for i in new)
         stat.items += len(new)
         for it in new:
-            o = item_to_offer(shop.name, slot, it, wl, ts, base)
+            o = item_to_offer(shop.name, slot, it, wl, ts, base, shop.default_shipping)
             if o is None:
                 stat.rejected += 1
             else:

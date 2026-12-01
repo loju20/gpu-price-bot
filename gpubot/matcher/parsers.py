@@ -141,6 +141,8 @@ def parse_case(t: str) -> dict:
         d["tower"] = "other"
     stripped = re.sub(r"micro[- ]?atx|\bm-?atx\b|\be-?atx\b", "", t, flags=I)
     d["atx"] = bool(re.search(r"\batx\b", stripped, I))
+    d["small_only"] = (bool(re.search(r"micro[- ]?atx|\bm-?atx\b|mini[- ]?itx|\bm-?itx\b", t, I)) and not d["atx"]
+                       and d.get("tower") != "mid")
     d["mesh"] = bool(re.search(r"mesh|siatk|airflow|perforowan|\bflow\b", t, I))
     m = (re.search(r"zainstalowan\w+\s+wentylator\w*\W{0,3}(\d)\b", t, I) or re.search(r"\b(\d)\s?x\s?(?:wentylator\w*|fan\w*)", t, I)
          or re.search(r"\b(\d)\s?(?:wentylator\w*|fans?)\b", t, I))
