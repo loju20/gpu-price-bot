@@ -16,6 +16,10 @@ def main() -> int:
         from .cli import cmd_test_alert
 
         return cmd_test_alert(sys.argv[2:])
+    if cmd == "export":
+        from .cli import cmd_export
+
+        return cmd_export(sys.argv[2:])
     if cmd == "summary":
         from .cli import cmd_summary
 
@@ -24,7 +28,7 @@ def main() -> int:
         from .slots_probe import main as slots_main
 
         return slots_main(sys.argv[2:])
-    print("Polecenia: probe, probe-slots, run, summary, test-alert")
+    print("Polecenia: probe, probe-slots, run, summary, export, test-alert")
     return 0 if cmd == "help" else 2
 
 

@@ -58,6 +58,12 @@ def cmd_run(argv: list[str]) -> int:
             db.save_build(conn, ts, b)
         db.save_coupons(conn, ts, coupons)
         print(f"Zapisano {n} ofert do {a.db}")
+        try:
+            from . import export
+
+            export.export(conn, wl, shops, now)
+        except Exception as e:  # noqa: BLE001 - eksport nie może przerwać przebiegu
+            print(f"Eksport dashboardu pominięty: {e}")
         if not a.no_alerts:
             try:
                 from .alerting import process_alerts
@@ -104,4 +110,18 @@ def cmd_summary(argv: list[str]) -> int:
         print(f"Wysłano {discord.send(embeds)} wiadomości.")
     else:
         print(json.dumps(embeds, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_export(argv: list[str]) -> int:
+    from . import export
+
+    ap = argparse.ArgumentParser(prog="gpubot export")
+    ap.add_argument("--db", default="data/prices.db")
+    ap.add_argument("--out", default="site/data/data.json")
+    a = ap.parse_args(argv)
+    wl, shops = load_watchlist(), load_shops()
+    now, _ = runner.now_ts()
+    path = export.export(db.connect(a.db), wl, shops, now, a.out)
+    print(f"Zapisano {path} ({path.stat().st_size // 1024} KB)")
     return 0
