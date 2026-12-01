@@ -150,3 +150,10 @@ shops:
 feeds:
   - {name: "RTV Euro AGD (feed)", url_env: EURO_FEED_URL, format: google, enabled: false}
   - {name: "Media Expert (feed)", url_env: MEDIAEXPERT_FEED_URL, format: google, enabled: false}
+
+# Ceny z DUŻYCH sklepów, do których bot nie ma bezpośredniego dostępu (x-kom/Komputronik/Proshop blokują serwery GitHuba,
+# Media Expert/RTV Euro AGD blokują boty, Amazon zabrania scrapingu), pobierane z kart produktów porównywarki Skąpiec.pl.
+# Sklepy pobrane w danym przebiegu bezpośrednio są pomijane. Ceny z porównywarki mogą być lekko opóźnione.
+skapiec:
+  enabled: true
+  max_comp_pages: 60          # maks. kart produktów na przebieg (odstęp między zapytaniami jak w innych sklepach)

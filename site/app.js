@@ -33,6 +33,7 @@ function extra(o) {
   return bits.join(", ");
 }
 function sourceBadge(o) {
+  if (o.source === "skapiec") return badge("cena z porównywarki", "warn");
   return o.source === "manual" ? badge("ręcznie, sprawdzone " + (o.checked || "?"), "warn") : null;
 }
 function codeBadge(o) {

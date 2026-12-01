@@ -16,6 +16,11 @@ def parse_ram(t: str) -> dict:
         m = re.search(r"\b(\d{1,3})\s?gb\b", t, I)
         if m:
             d["total_gb"] = int(m[1])
+        k = re.search(r"\b([24])\s+(\d{1,2})\s?gb\b", t, I)          # zapis "32GB 2 16GB" (bez "x")
+        if k and d.get("total_gb") == int(k[1]) * int(k[2]):
+            d["modules"] = int(k[1])
+        elif d.get("total_gb") and re.search(r"\bdc\b|dual[- ]?channel|dual[- ]?kit", t, I):
+            d["modules"] = 2                                         # "DC" / dual channel = zestaw 2 modułów
     m = re.search(r"\bddr\s?-?([2-5])\b", t, I)
     if m:
         d["type"] = f"DDR{m[1]}"
@@ -23,12 +28,15 @@ def parse_ram(t: str) -> dict:
          or re.search(r"\b([4-9]\d{3})\b(?=\W+(?:\w+\W+){0,2}cl\s?-?\d{2}\b)", t, I))   # np. "6000 CL30"
     if m:
         d["speed_mts"] = int(m[1])
-    m = re.search(r"\bcl\s?-?(\d{2})\b", t, I) or re.search(r"\b(\d{2})-\d{2}-\d{2}-\d{2,3}\b", t)
+    m = (re.search(r"\bcl\s?-?(\d{2})\b", t, I) or re.search(r"\b(\d{2})-\d{2}-\d{2}-\d{2,3}\b", t)
+         or (re.search(r"\bc([2-5]\d)\b", t, I) if re.search(r"ddr5", t, I) else None))   # zapis G.Skill: "DDR5-6000 ... C36"
     if m:
         d["cl"] = int(m[1])
     d["expo"] = bool(re.search(r"\bexpo\b", t, I))
     d["xmp"] = bool(re.search(r"\bxmp\b", t, I))
-    d["sodimm"] = bool(re.search(r"so-?dimm|\becc\b|rdimm|registered|serwer", t, I))
+    # ECC tylko gdy to faktycznie pamięć ECC: ignorujemy "ECC: Nie", "non-ECC", "bez ECC" i "On-Die ECC" (standard w DDR5)
+    ecc_text = re.sub(r"(obs[lł]uga\s+)?ecc\s*:\s*nie|non[- ]?ecc|bez\s+ecc|on[- ]?die\s+ecc|odecc|korekcja\s*:\s*nie", " ", t, flags=I)
+    d["sodimm"] = bool(re.search(r"so-?dimm|\becc\b|rdimm|registered|serwer", ecc_text, I))
     return d
 
 

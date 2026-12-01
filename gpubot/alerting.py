@@ -178,7 +178,9 @@ def build_notes(r: BuildResult) -> list[str]:
         o = r.parts.get(slot)
         if not o:
             continue
-        if o.source == "manual":
+        if o.source == "skapiec":
+            notes.append(f"{SLOT_PL[slot]}: cena z porównywarki Skąpiec (może być lekko nieaktualna), sprawdź w sklepie")
+        elif o.source == "manual":
             notes.append(f"{SLOT_PL[slot]}: oferta wpisana ręcznie (sprawdzona {o.params.get('manual_checked', '?')}), zweryfikuj cenę w sklepie")
         elif o.params.get("unverified"):
             notes.append(f"{SLOT_PL[slot]}: niepotwierdzone: {', '.join(o.params['unverified'])}")

@@ -411,3 +411,24 @@ def test_unrelated_items_in_category_are_rejected_not_reviewed():
         r = ev(slot, title)
         assert r.status == REJECTED, (slot, title)
     assert ev("ram", "Kingston FURY 32GB DDR5").status == REVIEW          # są cechy RAM, brak szczegółów: nadal do weryfikacji
+
+
+def test_ram_cl_written_as_c36_gskill_style():
+    r = ev("ram", "G.Skill Trident Z5 DDR5-6000 BK C36 DC - 32GB (2x16GB) F5-6000J3636F16GX2-TZ5K")
+    assert r.params["cl"] == 36 and r.status == OK
+    assert "cl" not in ev("ram", "Kingston 32GB (2x16GB) DDR4 3200 C3").params      # bez DDR5 nie zgadujemy
+
+
+def test_ram_module_count_from_dc_and_space_notation():
+    r = ev("ram", "G.Skill Trident Z5 DDR5-6000 BK C36 DC - 32GB F5-6000J3636F16GX2-TZ5K")
+    assert r.params["modules"] == 2 and r.params["total_gb"] == 32 and r.status == OK
+    r2 = ev("ram", "Kingston DDR5 Fury Beast Black 32GB 2 16GB 6000 CL36")
+    assert r2.params["modules"] == 2 and r2.status == OK
+    assert ev("ram", "Kingston DDR5 Fury Beast 32GB 6000 CL36").status == REVIEW        # bez informacji o modułach: weryfikacja
+
+
+def test_ram_spec_with_ecc_no_is_not_server_memory():
+    spec = "Rodzaj pamięci: DDR5 | Liczba pamięci w zestawie: 2 | CAS Latency: CL36 | Obsługa ECC: Nie | On-Die ECC"
+    r = ev("ram", "G.Skill Trident Z5 DDR5-6000 BK C36 DC - 32GB", spec)
+    assert r.status == OK and r.params["cl"] == 36
+    assert ev("ram", "Kingston Server Premier 32GB (2x16GB) DDR5 6000 CL36 ECC RDIMM").status == REJECTED

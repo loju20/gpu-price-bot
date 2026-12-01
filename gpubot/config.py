@@ -118,6 +118,7 @@ class Shops:
     user_agent: str
     shops: dict[str, ShopConfig]
     feeds: list[FeedConfig] = field(default_factory=list)
+    skapiec: dict = field(default_factory=lambda: {"enabled": False, "max_comp_pages": 40})
 
     def enabled(self) -> list[ShopConfig]:
         return [s for s in self.shops.values() if s.enabled]
@@ -439,7 +440,15 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         err.append("shops: brak sklepów")
     if err:
         raise ConfigError([f"{source}: {e}" for e in err])
-    return Shops(ua, shops, feeds)
+    sk = data.get("skapiec") or {}
+    skapiec = {"enabled": bool(sk.get("enabled", False)), "max_comp_pages": sk.get("max_comp_pages", 40)}
+    if not isinstance(sk.get("enabled", False), bool):
+        err.append("skapiec.enabled: true/false")
+    if not isinstance(skapiec["max_comp_pages"], int) or not 1 <= skapiec["max_comp_pages"] <= 120:
+        err.append("skapiec.max_comp_pages: liczba całkowita 1-120")
+    if err:
+        raise ConfigError([f"{source}: {e}" for e in err])
+    return Shops(ua, shops, feeds, skapiec)
 
 
 def load_watchlist(path: str | Path = "watchlist.yml") -> Watchlist:

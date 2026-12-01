@@ -32,7 +32,9 @@ Oferty, którym brakuje danych (np. brak CL w tytule), trafiają do zakładki **
 ## Sklepy blokujące boty: legalne drogi
 
 Szczegóły i wyniki sprawdzania polityk (Media Expert, RTV Euro AGD, OleOle!, Amazon i inne) są w [docs/shop-access.md](docs/shop-access.md).
-Skrót: nie omijamy blokad. Zostają **feedy z programów partnerskich** (sekcja `feeds:` w `shops.yml`, adres feedu w zmiennej środowiskowej) oraz **ręczne oferty** poniżej.
+**Skąpiec (działa w każdym przebiegu):** ceny dużych sklepów, do których bot nie ma dostępu (x-kom, Komputronik i Proshop z serwerów GitHuba, Media Expert, RTV Euro AGD, OleOle!, Amazon, Avans, Electro, Empik), bot bierze z kart produktów porównywarki Skąpiec.pl (strony dozwolone w robots.txt). Oferty mają w nazwie sklepu dopisek „(Skąpiec)”, link prowadzi przez Skąpiec do sklepu, a cena może być lekko opóźniona i nie ma kosztu dostawy. Sklepy pobrane w danym przebiegu bezpośrednio są pomijane.
+
+Skrót: nie omijamy blokad. Zostają też **feedy z programów partnerskich** (sekcja `feeds:` w `shops.yml`, adres feedu w zmiennej środowiskowej) oraz **ręczne oferty** poniżej.
 
 ## Ręczne oferty (sklepy blokujące boty)
 

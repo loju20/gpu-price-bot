@@ -17,7 +17,8 @@ Poniżej tylko to, co faktycznie sprawdziłem; czego nie dało się zweryfikowa�
 | Optimus, Vobis | Optimus: błąd SSL przy połączeniu; Vobis: odpowiedź 202 (strona z wyzwaniem). | brak (nie obchodzimy) |
 | **Amazon.pl** | Warunki korzystania (wg źródeł wtórnych, oryginału nie czytałem) zabraniają automatycznego pobierania danych bez zgody. Oficjalne API produktowe (PA-API 5.0) jest dla zaakceptowanych uczestników programu Associates (wymóg: min. 3 kwalifikowane sprzedaże w 180 dni) i ma być zastąpione przez Creators API; zasad dla Amazon.pl dokładnie nie sprawdziłem. | **Nie scrapujemy.** Opcje: ręczne oferty albo oficjalne API po dołączeniu do programu Associates (wymaga Twojego konta). |
 | Ceneo | strona główna przekierowuje boty na CAPTCHA; robots.txt zabrania kategorii i produktów. | brak (nie obchodzimy CAPTCHA) |
-| Skąpiec | kategorie i karty modeli dostępne (200), robots.txt dopuszcza; regulaminu pod kątem automatycznego pobierania jednoznacznie nie ustaliłem. | `discover-shops` (ręcznie, rzadko, informacyjnie) |
+| Skąpiec | kategorie (także z filtrami w ścieżce) i karty produktów dostępne (200) również z GitHuba, robots.txt dopuszcza; regulaminu pod kątem automatycznego pobierania jednoznacznie nie ustaliłem. | **Źródło cen w każdym przebiegu** dla dużych sklepów bez dostępu (do 60 kart produktów, odstęp 5 s) |
+| x-kom, Komputronik, Proshop (z GitHuba) | wyzwanie Cloudflare dla adresów centrów danych (`Cf-Mitigated: challenge`); z adresu domowego działają. | ceny przez Skąpiec; ewentualnie program Cloudflare Verified Bots (niepewne) |
 
 ## Co jest gotowe w bocie
 1. **Ręczne oferty** (`manual_offers.yml`): wpisujesz cenę ze strony sklepu i datę; bot ocenia ją matcherem, ale nie odwiedza sklepu. Ważne 7 dni.

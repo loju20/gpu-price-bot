@@ -15,6 +15,7 @@ def make_fetcher(shops) -> Fetcher:
     for s in shops.shops.values():
         for url in s.categories.values():
             delays[Fetcher.host(url)] = s.delay_s
+    delays.setdefault("www.skapiec.pl", 5.0)
     return Fetcher(shops.user_agent, delays)
 
 
@@ -33,6 +34,7 @@ def cmd_run(argv: list[str]) -> int:
     ap.add_argument("--manual", default="manual_offers.yml", help="plik z ręcznymi ofertami (sklepy blokujące boty)")
     ap.add_argument("--no-manual", action="store_true", help="pomiń ręczne oferty")
     ap.add_argument("--no-feeds", action="store_true", help="pomiń feedy afiliacyjne (shops.yml: feeds)")
+    ap.add_argument("--no-skapiec", action="store_true", help="pomiń ceny dużych sklepów pobierane przez Skąpiec")
     ap.add_argument("--no-allegro", action="store_true", help="pomiń Allegro (domyślnie włączone, gdy są klucze ALLEGRO_*)")
     ap.add_argument("--max-pages", type=int, help="nadpisz max_pages dla wszystkich sklepów")
     a = ap.parse_args(argv)
@@ -59,6 +61,14 @@ def cmd_run(argv: list[str]) -> int:
         if man:
             print(f"Ręczne oferty: {len(man)}")
             res.offers.extend(man)
+    if not a.no_skapiec and shops.skapiec.get("enabled") and not a.shop:
+        from . import skapiec
+
+        direct = {s.shop for s in res.stats if s.status in ("ok", "partial")}
+        sk_offers, sk_counts = skapiec.fetch_offers(fetcher, wl, ts, direct, shops.skapiec["max_comp_pages"])
+        res.offers.extend(sk_offers)
+        for slot, n in sk_counts.items():
+            res.stats.append(runner.RunStat("Skąpiec", slot, "ok", 0, n, n, 0))
     if not a.no_feeds and shops.feeds:
         from . import feeds
 
