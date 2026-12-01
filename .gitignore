@@ -7,3 +7,5 @@ data/*.db
 data/cache/
 site/data/
 probe_*report*.json
+data/discovery.json
+data/logs/
