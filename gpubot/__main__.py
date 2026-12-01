@@ -31,11 +31,16 @@ def main() -> int:
         from .cli import cmd_summary
 
         return cmd_summary(sys.argv[2:])
+    if cmd == "probe-access":
+        from . import access
+        from .config import load_shops
+
+        return access.main(load_shops())
     if cmd == "probe-slots":
         from .slots_probe import main as slots_main
 
         return slots_main(sys.argv[2:])
-    print("Polecenia: probe, probe-slots, run, summary, export, test-alert, discover-shops")
+    print("Polecenia: probe, probe-slots, run, summary, export, test-alert, discover-shops, probe-access")
     return 0 if cmd == "help" else 2
 
 

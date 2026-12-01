@@ -102,6 +102,7 @@ class ShopConfig:
     reason: str = ""
     max_pages: int = 3
     default_shipping: float | None = None   # koszt dostawy, gdy sklep go nie podaje (oferta oznaczona jako szacowana)
+    slot_pages: dict[str, int] = field(default_factory=dict)   # nadpisanie max_pages dla wybranych slotów (np. RAM głębiej)
 
 
 @dataclass
@@ -394,6 +395,10 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         ds = raw.get("default_shipping")
         if not _num(ds) or (ds or 0) < 0:
             err.append(f"{where}.default_shipping: liczba >= 0 lub null")
+        sp = raw.get("slot_pages") or {}
+        if not isinstance(sp, dict) or any(k not in SLOTS or not isinstance(v, int) or not 1 <= v <= 12 for k, v in sp.items()):
+            err.append(f"{where}.slot_pages: słownik slot -> liczba stron (1-12), sloty: {', '.join(SLOTS)}")
+            sp = {}
         mp = raw.get("max_pages", 3)
         if not isinstance(mp, int) or not 1 <= mp <= 10:
             err.append(f"{where}.max_pages: liczba całkowita 1-10")
@@ -416,7 +421,7 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
             err.append(f"{where}: wyłączony sklep wymaga pola reason (dlaczego pomijamy)")
         shops[name] = ShopConfig(name, enabled, engine, float(delay) if _num(delay, False) else 4.0, dict(cats),
                                  fs, raw.get("reason", ""), mp if isinstance(mp, int) else 3,
-                                 ds if _num(ds) else None)
+                                 ds if _num(ds) else None, dict(sp))
     feeds: list[FeedConfig] = []
     for i, raw in enumerate(data.get("feeds") or []):
         where = f"feeds[{i}]"

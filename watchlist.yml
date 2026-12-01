@@ -109,7 +109,7 @@ slots:
   case:
     mode: spec
     max_price: null               # do ustawienia przez Ciebie
-    min_price: null               # np. 250: pomija najtańsze, tandetne obudowy (ustaw wg uznania)
+    min_price: 100                # nie proponujemy obudów tańszych niż 100 zł (zwykle tandeta); sensowne to np. Endorfy Regnum 400
     spec:
       form: ATX
       tower: mid

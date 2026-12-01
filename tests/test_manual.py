@@ -65,7 +65,7 @@ def test_missing_file_is_empty_and_repo_file_valid():
     assert manual.load_offers(WL, "nie-ma.yml") == []
     from tests.helpers import ROOT
     out = manual.load_offers(WL, ROOT / "manual_offers.yml", "ts", date(2026, 12, 2), log=lambda s: None)
-    assert len(out) == 1 and out[0].price_effective == 2169
+    assert out == []                                  # bazowy plik jest pusty: bot sam szuka ofert, ręczne wpisy to wyjątki
 
 
 def test_manual_offer_competes_in_ranking_and_cl_rule(tmp_path):

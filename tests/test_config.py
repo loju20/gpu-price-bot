@@ -143,3 +143,14 @@ def test_cpu_tdp_and_brand_mode_validated():
     assert "nie ma wpisu w cpu_tdp_w" in msg and "brand_mode" in msg and "trusted_brands" in msg and "cooler_tdp_margin" in msg
     wl = load_watchlist(ROOT / "watchlist.yml")
     assert wl.slots["case"].spec["brand_mode"] == "reject" and "Endorfy" in wl.slots["cooler"].spec["trusted_brands"]
+
+
+def test_slot_pages_validated():
+    from gpubot.config import ConfigError, parse_shops
+    d = yaml.safe_load((ROOT / "shops.yml").read_text(encoding="utf-8"))
+    sh = parse_shops(d)
+    assert sh.shops["Morele"].slot_pages == {"ram": 6}
+    d["shops"]["Morele"]["slot_pages"] = {"monitor": 3, "ram": 99}
+    with pytest.raises(ConfigError) as e:
+        parse_shops(d)
+    assert "slot_pages" in str(e.value)

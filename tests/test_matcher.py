@@ -385,3 +385,21 @@ def test_5060ti_8gb_and_16gb_are_separate_models_with_labels():
     assert psu_min_watts(WL, "rtx-5060-ti-8") == 650
     r = ev("gpu", "ASUS Dual GeForce RTX 5060 Ti", extra="Pamięć: 8 GB GDDR7")
     assert r.status == OK and r.model_id == "rtx-5060-ti-8"
+
+
+# --- obudowa: sensowna, nie "Solid", preferencja siatki ---------------------------------------------------------
+def test_case_solid_front_rejected_but_air_variant_ok():
+    assert ev("case", "Obudowa Endorfy Ventum 200 Solid Midi Tower ATX").status == REJECTED
+    assert ev("case", "Obudowa Endorfy Ventum 200 Air Midi Tower ATX mesh").status == OK
+
+
+def test_case_min_price_100_and_mesh_preferred_in_ranking():
+    from gpubot.ranking import best
+    from tests.helpers import mk
+    assert WL.slots["case"].min_price == 100
+    cheap_junk = mk("x", "case", 80, params={"mesh": False}, url="https://x/c/80")
+    plain = mk("x", "case", 150, params={"mesh": False}, url="https://x/c/150")
+    airflow = mk("x", "case", 190, params={"mesh": True}, url="https://x/c/190")
+    far = mk("x", "case", 400, params={"mesh": True}, url="https://x/c/400")
+    assert best([cheap_junk, plain, airflow], WL, "case").price_effective == 190          # <100 zł pomijamy; siatka w +30% wygrywa
+    assert best([plain, far], WL, "case").price_effective == 150                           # siatka za drogo (> +30%): tańsza

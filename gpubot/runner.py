@@ -73,7 +73,7 @@ def scrape_shop_slot(fetcher: Fetcher, shop: ShopConfig, slot: str, wl: Watchlis
     t0 = time.time()
     offers: dict[str, Offer] = {}
     seen_urls: set[str] = set()
-    for n in range(1, shop.max_pages + 1):
+    for n in range(1, shop.slot_pages.get(slot, shop.max_pages) + 1):
         url = page_url(profile, base, n)
         if url is None:
             break

@@ -228,6 +228,8 @@ def _case(t: str, spec: dict, title_n: str = "") -> MatchResult:
         v.append("nie mid tower")
     if p.get("small_only"):
         v.append("tylko mATX/ITX (brak ATX)")
+    if re.search(r"\bsolid\b", title_n or t, re.I) and not p["mesh"]:
+        v.append("front pełny (wersja Solid), nie airflow")
     if "fans" in p and p["fans"] < spec["min_fans"]:
         v.append(f"{p['fans']} wentylator(y) w zestawie")
     if "gpu_len_mm" in p and p["gpu_len_mm"] < spec["min_gpu_length_mm"]:

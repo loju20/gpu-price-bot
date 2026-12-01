@@ -8,6 +8,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.x-kom.pl/g-5/c/345-karty-graficzne.html"
@@ -23,6 +24,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.al.to/g-68/c/345-karty-graficzne.html"
@@ -38,6 +40,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.morele.net/kategoria/karty-graficzne-12/"
@@ -53,6 +56,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 8
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.komputronik.pl/category/1099/karty-graficzne.html"
@@ -68,6 +72,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.proshop.pl/Karta-graficzna"
@@ -83,6 +88,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.sferis.pl/karty-graficzne-2889"
@@ -98,6 +104,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://mediamarkt.pl/e/karty-graficzne-nvidia-rtx-5060-ti"
@@ -110,6 +117,7 @@ shops:
     enabled: true
     engine: http
     delay_s: 4
+    slot_pages: {ram: 6}        # RAM: głębiej (najtańsze zestawy 2x16 GB bywają dalej na liście)
     free_shipping_from: null   # próg darmowej dostawy w zł (do uzupełnienia)
     categories:
       gpu: "https://www.neonet.pl/g-7/c/4827-karty-graficzne.html"

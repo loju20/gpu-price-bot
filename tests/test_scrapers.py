@@ -297,3 +297,37 @@ def test_media_markt_unavailable_suffix_in_title_marks_out_of_stock():
             '"url":"https://mediamarkt.pl/p/1","offers":{"price":999}}},{"item":{"name":"Pamięć RAM Y 32 GB DDR5","url":"https://mediamarkt.pl/p/2","offers":{"price":1999}}}]}</script>')
     a, b = parse_itemlist(html, "https://mediamarkt.pl/")
     assert a.in_stock is False and b.in_stock is None
+
+
+def test_access_probe_reports_status_and_headers_without_bypassing():
+    from gpubot import access
+
+    class R:
+        status_code, content = 403, b"x"
+        text = "<html><title>Attention Required! | Cloudflare</title></html>"
+        headers = {"Server": "cloudflare", "CF-Ray": "abc", "Set-Cookie": "secret=1"}
+
+    class S:
+        def get(self, url, headers=None, timeout=None):
+            assert "gpu-price-bot" in headers["User-Agent"] and "Mozilla" not in headers["User-Agent"]
+            return R()
+
+    row = access.probe_shop(S(), "gpu-price-bot/test", "x-kom", "https://x/")
+    assert row["status"] == 403 and row["challenge"] is True and row["headers"]["Server"] == "cloudflare"
+    assert "Set-Cookie" not in row["headers"]                      # ciasteczek nie zapisujemy
+
+
+def test_slot_pages_overrides_max_pages_for_that_slot():
+    html = (FX / "x_kom_ram.html").read_text(encoding="utf-8")
+    base = "https://www.x-kom.pl/g-5/c/3402-pamieci-ram-ddr5.html"
+    pages = {base: html}
+    for n in (2, 3, 4):
+        pages[f"{base}?page={n}"] = html.replace("/p/", f"/p/{n}00") if False else "<html><body>pusto</body></html>"
+    cfg = shop_cfg("x-kom", base, max_pages=1)
+    ff = FakeFetcher(dict(pages))
+    runner.scrape_shop_slot(ff, cfg, "ram", WL, "t")
+    assert len(ff.calls) == 1                                       # tylko max_pages=1
+    cfg.slot_pages = {"ram": 3}
+    ff2 = FakeFetcher(dict(pages))
+    runner.scrape_shop_slot(ff2, cfg, "ram", WL, "t")
+    assert len(ff2.calls) == 2                                      # strona 2 pusta, więc kończy, ale próbowało głębiej niż max_pages

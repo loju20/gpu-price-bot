@@ -8,12 +8,13 @@
 
 max_age_days: 7
 
-offers:
-  - shop: "RTV Euro AGD (ręcznie)"
-    slot: ram
-    title: "Pamięć RAM Patriot Viper Venom DDR5 32GB (2 x 16GB) 6000 CL36 Szary"
-    url: "https://www.euro.com.pl/"          # podmień na link do produktu (nr kat. 1308899)
-    price: 2169
-    lowest_30d: 2269
-    checked: "2026-12-01"
-    note: "Wpisane ze zdjęcia strony sklepu. Zamień url na bezpośredni link do produktu."
+offers: []   # bot sam szuka ofert; tu wpisujesz tylko wyjątki ze sklepów, których nie da się pobierać
+
+# Przykład wpisu (odkomentuj i uzupełnij):
+#  - shop: "RTV Euro AGD (ręcznie)"
+#    slot: ram
+#    title: "Pamięć RAM Patriot Viper Venom DDR5 32GB (2 x 16GB) 6000 CL36 Szary"
+#    url: "https://www.euro.com.pl/..."
+#    price: 2169
+#    lowest_30d: 2269
+#    checked: "2026-12-01"

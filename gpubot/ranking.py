@@ -45,6 +45,12 @@ def rank(offers: list[Offer], wl: Watchlist, slot: str, model_id: str | None = N
         group = [o for o in items if o.price_effective <= limit and o.params.get("cl") is not None]
         if group:
             winner = min(group, key=lambda o: (o.params["cl"], o.price_effective))
+    elif slot == "case":
+        # obudowa: w granicach +30% ceny najtańszej wygrywa najtańsza z potwierdzoną siatką/airflow (lepsze chłodzenie)
+        limit = cheapest.price_effective * 1.30
+        airflow = [o for o in items if o.price_effective <= limit and o.params.get("mesh")]
+        if airflow:
+            winner = airflow[0]
     elif slot == "psu":
         spec = wl.slots["psu"].spec
         prefer = spec.get("prefer_watts")
