@@ -26,7 +26,7 @@ def errors_of(fn, data):
 def test_real_configs_load():
     wl = load_watchlist(ROOT / "watchlist.yml")
     assert wl.budget_pln == 8500
-    assert [b.id for b in wl.builds] == list("ABCDEFGHIJ")
+    assert [b.id for b in wl.builds] == list("ABCDEFGHIJK")
     assert wl.slots["mb"].max_price == 900
     assert wl.psu_by_gpu["rx-9070-xt"] == 750
     sh = load_shops(ROOT / "shops.yml")

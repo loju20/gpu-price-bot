@@ -85,8 +85,12 @@ def fetch_offers(wl: Watchlist, ts: str, log=print, get=requests.get, post=reque
         log(str(e))
         return []
     out: dict[str, Offer] = {}
+    searched: set[str] = set()
     for slot in ("gpu", "cpu"):
         for model in wl.slots[slot].models:
+            if (slot, model.name) in searched:      # np. RTX 5060 Ti 8 GB i 16 GB: jedno wyszukiwanie, rozróżnia matcher
+                continue
+            searched.add((slot, model.name))
             try:
                 for item in search(token, model.name, get=get):
                     o = item_to_offer(item, slot, wl, ts)

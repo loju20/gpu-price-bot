@@ -14,7 +14,7 @@ RAM to zawsze **32 GB DDR5 (2×16 GB)**; realnie będzie CL36, ale jeśli jest n
 
 | Slot | Tryb | Wymagania (domyślnie, do zmiany w `watchlist.yml`) |
 |---|---|---|
-| GPU | model | RTX 5070 Ti, RX 9070 XT, RX 9070, RTX 5070, RTX 4070 Super, RX 7800 XT, RTX 5060 Ti 16GB, RX 9060 XT 16GB (od najmocniejszej; tańsze karty, żeby zestaw mieścił się w budżecie) |
+| GPU | model | RTX 5070 Ti, RX 9070 XT, RX 9070, RTX 5070, RTX 4070 Super, RX 7800 XT, RTX 5060 Ti 16GB, RX 9060 XT 16GB, RTX 5060 Ti 8GB (od najmocniejszej; tańsze karty, żeby zestaw mieścił się w budżecie) |
 | CPU | model | Ryzen 5 7500F (BOX), 5 9600X, 7 7800X3D, 7 9800X3D |
 | Płyta | spec | AM5, B650/B650E/B850/X870, DDR5, ATX lub mATX, limit ceny 900 zł |
 | RAM | spec | 32 GB jako 2×16 GB DDR5, 6000 MT/s, CL30–CL36; EXPO mile widziane (brak etykiety w tytule nie blokuje); niższe CL wygrywa do +15% ceny |
@@ -28,6 +28,11 @@ Oferty, którym brakuje danych (np. brak CL w tytule), trafiają do zakładki **
 
 **Sklepy:** x-kom, al.to, Morele, Komputronik, Proshop, Sferis, Media Markt, Neonet.
 **Pominięte:** Media Expert i RTV Euro AGD (zwracają 403 także przy uczciwym User-Agencie; nie obchodzimy blokad), Optimus (brak adresu kategorii; możesz dodać w `shops.yml` + profil parsera).
+
+## Sklepy blokujące boty: legalne drogi
+
+Szczegóły i wyniki sprawdzania polityk (Media Expert, RTV Euro AGD, OleOle!, Amazon i inne) są w [docs/shop-access.md](docs/shop-access.md).
+Skrót: nie omijamy blokad. Zostają **feedy z programów partnerskich** (sekcja `feeds:` w `shops.yml`, adres feedu w zmiennej środowiskowej) oraz **ręczne oferty** poniżej.
 
 ## Ręczne oferty (sklepy blokujące boty)
 
@@ -47,7 +52,7 @@ Bot oceni ofertę tym samym matcherem i uwzględni ją w rankingu i zestawach (z
 Per model lub slot: nowe historyczne minimum, spadek ≥ 5% względem mediany 7 dni, cena poniżej Twojego progu (`max_price` przy modelu, `alert_below` przy slocie).
 Codzienne podsumowanie (pierwszy przebieg po 7:00 czasu polskiego): tabela wariantów A–D (koszt, czy mieści się w budżecie, różnica w zł, koszyk w jednym sklepie), największe zmiany cen, liczba ofert do weryfikacji i problemy ze sklepami.
 
-**Warianty:** A–J (od RTX 5070 Ti + Ryzen 7 9800X3D po RX 9060 XT + Ryzen 5 9600X), na dashboardzie od najmocniejszego GPU.
+**Warianty:** A–K (od RTX 5070 Ti + Ryzen 7 9800X3D po RX 9060 XT + Ryzen 5 9600X), na dashboardzie od najmocniejszego GPU.
 
 **Dwa koszty zestawu:** „suma najtańszych części” (dostawa przy każdej części) oraz „koszyk w jednym sklepie” (najtańszy sklep mający wszystkie części, dostawa raz, progi darmowej dostawy z `free_shipping_from` w `shops.yml`).
 

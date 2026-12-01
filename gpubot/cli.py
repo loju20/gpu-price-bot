@@ -32,6 +32,7 @@ def cmd_run(argv: list[str]) -> int:
     ap.add_argument("--no-pepper", action="store_true", help="pomiń kody z Pepper.pl")
     ap.add_argument("--manual", default="manual_offers.yml", help="plik z ręcznymi ofertami (sklepy blokujące boty)")
     ap.add_argument("--no-manual", action="store_true", help="pomiń ręczne oferty")
+    ap.add_argument("--no-feeds", action="store_true", help="pomiń feedy afiliacyjne (shops.yml: feeds)")
     ap.add_argument("--no-allegro", action="store_true", help="pomiń Allegro (domyślnie włączone, gdy są klucze ALLEGRO_*)")
     ap.add_argument("--max-pages", type=int, help="nadpisz max_pages dla wszystkich sklepów")
     a = ap.parse_args(argv)
@@ -58,6 +59,10 @@ def cmd_run(argv: list[str]) -> int:
         if man:
             print(f"Ręczne oferty: {len(man)}")
             res.offers.extend(man)
+    if not a.no_feeds and shops.feeds:
+        from . import feeds
+
+        res.offers.extend(feeds.load_feeds(shops.feeds, wl, ts, shops.user_agent))
     if not a.no_allegro:
         from . import allegro
 

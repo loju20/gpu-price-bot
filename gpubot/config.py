@@ -1,6 +1,7 @@
 """Wczytywanie i walidacja watchlist.yml oraz shops.yml (komunikaty po polsku)."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -48,6 +49,11 @@ class ModelEntry:
     vram_gb: int | None = None
     box: str = "any"            # any | required
     max_price: float | None = None
+
+    @property
+    def label(self) -> str:
+        """Nazwa do wyświetlania; z pojemnością VRAM, gdy rozróżnia warianty (np. RTX 5060 Ti 8GB i 16GB)."""
+        return f"{self.name} {self.vram_gb}GB" if self.vram_gb else self.name
 
 
 @dataclass
@@ -99,9 +105,18 @@ class ShopConfig:
 
 
 @dataclass
+class FeedConfig:
+    name: str
+    url_env: str                 # nazwa zmiennej środowiskowej z adresem feedu (adres zawiera token: sekret)
+    format: str = "google"       # google | ceneo
+    enabled: bool = True
+
+
+@dataclass
 class Shops:
     user_agent: str
     shops: dict[str, ShopConfig]
+    feeds: list[FeedConfig] = field(default_factory=list)
 
     def enabled(self) -> list[ShopConfig]:
         return [s for s in self.shops.values() if s.enabled]
@@ -402,11 +417,24 @@ def parse_shops(data: dict, source: str = "shops.yml") -> Shops:
         shops[name] = ShopConfig(name, enabled, engine, float(delay) if _num(delay, False) else 4.0, dict(cats),
                                  fs, raw.get("reason", ""), mp if isinstance(mp, int) else 3,
                                  ds if _num(ds) else None)
+    feeds: list[FeedConfig] = []
+    for i, raw in enumerate(data.get("feeds") or []):
+        where = f"feeds[{i}]"
+        if not isinstance(raw, dict) or not raw.get("name") or not raw.get("url_env"):
+            err.append(f"{where}: wymagane pola name i url_env")
+            continue
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]*", str(raw["url_env"])):
+            err.append(f"{where}.url_env: nazwa zmiennej środowiskowej (np. EURO_FEED_URL); adresu feedu nie wpisujemy do pliku")
+        if raw.get("format", "google") not in ("google", "ceneo"):
+            err.append(f"{where}.format: dozwolone google lub ceneo")
+        if not isinstance(raw.get("enabled", True), bool):
+            err.append(f"{where}.enabled: true/false")
+        feeds.append(FeedConfig(str(raw["name"]), str(raw["url_env"]), raw.get("format", "google"), bool(raw.get("enabled", True))))
     if not shops:
         err.append("shops: brak sklepów")
     if err:
         raise ConfigError([f"{source}: {e}" for e in err])
-    return Shops(ua, shops)
+    return Shops(ua, shops, feeds)
 
 
 def load_watchlist(path: str | Path = "watchlist.yml") -> Watchlist:

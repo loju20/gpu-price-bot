@@ -30,7 +30,7 @@ def requirements(wl: Watchlist, slot: str) -> str:
     sp = cfg.spec
     cap = (f", limit ceny {cfg.max_price:g} zł" if cfg.max_price else "") + (f", ceny poniżej {cfg.min_price:g} zł pomijamy" if cfg.min_price else "")
     if slot == "gpu":
-        return "Dokładne modele, od najmocniejszego: " + ", ".join(m.name for m in sorted(cfg.models, key=lambda m: tier(wl, "gpu", m.id)))
+        return "Dokładne modele, od najmocniejszego: " + ", ".join(m.label for m in sorted(cfg.models, key=lambda m: tier(wl, "gpu", m.id)))
     if slot == "cpu":
         return "Dokładne modele, od najmocniejszego (CPU ma nie ograniczać GPU); wersja tray dozwolona: " + ", ".join(
             m.name for m in sorted(cfg.models, key=lambda m: tier(wl, "cpu", m.id)))
@@ -66,7 +66,7 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
     results = evaluate_all(ok, wl, shops.shops)
 
     rec = recommend(results, wl)
-    names = {m.id: m.name for s in ("gpu", "cpu") for m in wl.slots[s].models}
+    names = {m.id: m.label for s in ("gpu", "cpu") for m in wl.slots[s].models}
     builds = []
     for r in sort_builds(results, wl):
         builds.append({
@@ -86,7 +86,7 @@ def build_data(conn, wl: Watchlist, shops: Shops, now: datetime, max_age_h: floa
         groups = []
         if cfg.mode == "model":
             for m in sorted(cfg.models, key=lambda m: tier(wl, slot, m.id)):
-                groups.append({"key": m.id, "label": m.name, "offers": [offer_json(o) for o in rank(ok, wl, slot, model_id=m.id)[:15]],
+                groups.append({"key": m.id, "label": m.label, "offers": [offer_json(o) for o in rank(ok, wl, slot, model_id=m.id)[:15]],
                                "history": history(conn, m.id, now), "threshold": m.max_price})
         else:
             groups.append({"key": slot, "label": slot, "offers": [offer_json(o) for o in rank(ok, wl, slot)[:15]],

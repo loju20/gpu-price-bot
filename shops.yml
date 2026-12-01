@@ -134,3 +134,11 @@ shops:
     delay_s: 6
     reason: "403 przy uczciwym UA (listing, produkt, regulamin); pomijamy zamiast obchodzić blokadę"
     categories: {}
+
+# Oficjalne feedy produktowe z programów partnerskich: legalna droga do sklepów, które blokują boty.
+# Zdobywasz feed w sieci afiliacyjnej (np. RTV Euro AGD: Admitad/TradeDoubler; Media Expert: Performers),
+# wpisujesz jego adres do zmiennej środowiskowej / sekretu GitHuba (adres zawiera token!) i zmieniasz enabled na true.
+# Formaty: google (Google Merchant) albo ceneo. Bot nie odwiedza wtedy tych sklepów, tylko czyta Twój feed.
+feeds:
+  - {name: "RTV Euro AGD (feed)", url_env: EURO_FEED_URL, format: google, enabled: false}
+  - {name: "Media Expert (feed)", url_env: MEDIAEXPERT_FEED_URL, format: google, enabled: false}

@@ -44,7 +44,7 @@ def best_table(offers: list[Offer], wl: Watchlist) -> str:
         if slot in ("gpu", "cpu"):
             for m in wl.slots[slot].models:
                 o = best(offers, wl, slot, model_id=m.id)
-                lines.append(f"{SLOT_PL[slot]:<9}{m.name:<18}" + (describe(o) if o else "brak ofert"))
+                lines.append(f"{SLOT_PL[slot]:<9}{m.label:<22}" + (describe(o) if o else "brak ofert"))
         else:
             o = best(offers, wl, slot)
             lines.append(f"{SLOT_PL[slot]:<9}{'':<18}" + (describe(o) if o else "brak ofert"))

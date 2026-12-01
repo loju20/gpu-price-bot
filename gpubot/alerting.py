@@ -38,7 +38,7 @@ def candidates(offers: list[Offer], wl: Watchlist) -> list[tuple[str, str, str, 
             for m in cfg.models:
                 o = best(offers, wl, slot, model_id=m.id)
                 if o:
-                    out.append((slot, m.id, m.name, o, m.max_price))
+                    out.append((slot, m.id, m.label, o, m.max_price))
         else:
             o = best(offers, wl, slot)
             if o:

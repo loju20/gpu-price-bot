@@ -26,6 +26,7 @@ def match_model(title_n: str, model: ModelEntry) -> bool:
 
 def _model_slot(slot: str, title_n: str, wl: Watchlist) -> MatchResult:
     cfg = wl.slots[slot]
+    reject: MatchResult | None = None
     for model in cfg.models:
         if not match_model(title_n, model):
             continue
@@ -37,7 +38,9 @@ def _model_slot(slot: str, title_n: str, wl: Watchlist) -> MatchResult:
             if model.vram_gb in sizes:
                 params["vram_gb"] = model.vram_gb
             elif sizes:
-                return MatchResult(REJECTED, slot, None, params, f"inna pamięć VRAM ({sorted(sizes)} GB zamiast {model.vram_gb} GB)")
+                # inny wariant pamięci: może pasować kolejny wpis o tej samej nazwie (np. RTX 5060 Ti 8 GB vs 16 GB)
+                reject = reject or MatchResult(REJECTED, slot, None, params, f"inna pamięć VRAM ({sorted(sizes)} GB zamiast {model.vram_gb} GB)")
+                continue
             else:
                 missing.append("vram")
         if model.box == "required":
@@ -46,7 +49,7 @@ def _model_slot(slot: str, title_n: str, wl: Watchlist) -> MatchResult:
             else:
                 missing.append("box")
         return MatchResult(REVIEW if missing else OK, slot, model.id, params, "", missing)
-    return MatchResult(REJECTED, slot, None, {}, "poza watchlistą")
+    return reject or MatchResult(REJECTED, slot, None, {}, "poza watchlistą")
 
 
 def _finish(slot: str, params: dict, violations: list[str], missing: list[str]) -> MatchResult:

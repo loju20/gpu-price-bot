@@ -41,8 +41,10 @@ def test_rx9070_is_not_xt_and_5070_is_not_ti():
 
 def test_5060ti_8gb_rejected_16gb_ok_unknown_review():
     r8 = ev("gpu", "MSI GeForce RTX 5060 Ti 8GB VENTUS 2X")
-    assert r8.status == REJECTED and "VRAM" in r8.reason
-    assert ev("gpu", "MSI GeForce RTX 5060 Ti 16GB VENTUS 2X").status == OK
+    assert r8.status == OK and r8.model_id == "rtx-5060-ti-8"                  # wariant 8 GB to osobny model
+    r16 = ev("gpu", "MSI GeForce RTX 5060 Ti 16GB VENTUS 2X")
+    assert r16.status == OK and r16.model_id == "rtx-5060-ti-16"
+    assert ev("gpu", "MSI GeForce RTX 5060 Ti 12GB").status == REJECTED          # inna pamięć, bez modelu w watchliście
     r = ev("gpu", "MSI GeForce RTX 5060 Ti VENTUS 2X")
     assert r.status == REVIEW and r.missing == ["vram"]
     assert ev("gpu", "MSI GeForce RTX 5060 Ti VENTUS 2X", extra="Pamięć: 16 GB GDDR7").status == OK
@@ -373,3 +375,13 @@ def test_brand_is_judged_by_title_not_page_noise():
     noise = "Inni oglądali: Endorfy Ventum, be quiet! Pure Base"
     assert ev("case", "Obudowa Rampage Nobody Midi Tower ATX", noise).status == REJECTED
     assert ev("psu", "Zasilacz Silentium PC Supremo 750W 80 PLUS Gold ATX 3.1 modularny", "Corsair Seasonic").status == REVIEW
+
+
+def test_5060ti_8gb_and_16gb_are_separate_models_with_labels():
+    from gpubot.builds import cooler_min_tdp, psu_min_watts
+    ids = {m.id: m.label for m in WL.slots["gpu"].models}
+    assert ids["rtx-5060-ti-8"] == "RTX 5060 Ti 8GB" and ids["rtx-5060-ti-16"] == "RTX 5060 Ti 16GB" and ids["rx-9070-xt"] == "RX 9070 XT"
+    assert WL.priorities["gpu"][-1] == "rtx-5060-ti-8"                           # 8 GB na końcu priorytetów
+    assert psu_min_watts(WL, "rtx-5060-ti-8") == 650
+    r = ev("gpu", "ASUS Dual GeForce RTX 5060 Ti", extra="Pamięć: 8 GB GDDR7")
+    assert r.status == OK and r.model_id == "rtx-5060-ti-8"
